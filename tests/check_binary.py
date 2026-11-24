@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Run the bundled test cases with any cojo_fast command and compare with the stored results
-of stock GCTA 1.95.4 (tests/expected/manifest.tsv). The same check as `cargo test`, for a
+of stock GCTA 1.95.4 (tests/expected/manifest.tsv), with --gcta-compat. The same check as `cargo test`, for a
 binary that was built elsewhere: a container image, another machine, another C library.
 
   python3 tests/check_binary.py bin/cojo_fast
@@ -35,7 +35,7 @@ def main():
     for case, panel, ma, opts, code, message, *rest in rows:
         want, head, defined = rest[:6], rest[6], rest[7] == "1"
         prefix = os.path.join(out, case)
-        p = subprocess.run(cmd + ["--bfile", panel, "--cojo-file", ma + ".ma", "--out", prefix] + opts.split(), cwd=DATA, capture_output=True)
+        p = subprocess.run(cmd + ["--bfile", panel, "--cojo-file", ma + ".ma", "--out", prefix] + opts.split() + ["--gcta-compat"], cwd=DATA, capture_output=True)
         text = (p.stdout + b"\n" + p.stderr).decode(errors="replace")
         msg = next((l for l in text.splitlines() if l.startswith("Error")), "-")
         diff = []
