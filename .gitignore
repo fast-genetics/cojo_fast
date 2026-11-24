@@ -1,0 +1,8 @@
+target/
+/bin/
+*.o
+tests/data/golden_run.*
+tests/golden/
+tests/expected/last_run.*
+tests/data/gwas_table.tsv
+examples/out/

@@ -1,0 +1,20 @@
+[package]
+name = "cojo_fast"
+version = "1.0.0"
+edition = "2021"
+description = "Conditional and joint analysis of GWAS summary statistics (GCTA-COJO), giving the numbers GCTA gives, much faster"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/fast-genetics/cojo_fast"
+rust-version = "1.89"
+
+[dependencies]
+rayon = "1"
+memchr = "2"
+flate2 = "1"
+md-5 = "0.10"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+debug = false

@@ -1,0 +1,13 @@
+id	trait	study	prepare_options
+GCST90132314	coronary artery disease	Aragam 2022	--n-col n
+GCST90239658	LDL cholesterol	Graham 2021	--n-col n
+GCST90239664	triglycerides	Graham 2021	--n-col n
+GCST90239676	total cholesterol	Graham 2021	--n-col n
+GCST90239652	HDL cholesterol	Graham 2021	--n-col n
+GCST90310294	systolic blood pressure	Keaton 2024	--n-col n
+GCST90310295	diastolic blood pressure	Keaton 2024	--n-col n
+GCST90704647	Alzheimer's disease	EADB 2026	--n-col Neff_total
+GCST90475735	gout	Verma 2024 (MVP, European)	--from-or --n-col n
+GCST90475996	peripheral artery disease	Verma 2024 (MVP, European)	--from-or --n-col n
+GCST90104540	ischaemic stroke	Mishra 2022 (GIGASTROKE, European)	--n 1296908
+GCST90503075	coronary plaque burden	Gummesson 2025 (SCAPIS)	--n 24811

@@ -1,0 +1,14 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build
+        run: cargo build --release --locked
+      - name: Self-test
+        run: target/release/cojo_fast selftest
+      - name: Bundled cases against the stored results of stock GCTA 1.95.4
+        run: cargo test --release --locked -- --nocapture

@@ -1,0 +1,257 @@
+# Things GCTA-COJO does that are worth knowing
+
+Found while porting the COJO code path of GCTA 1.95.4 (`main/joint_meta.cpp`, which is
+byte-identical in the source of 1.94.1). Line numbers refer to that file in
+<https://github.com/JianYang-Lab/GCTA> at commit `21a0151` (12 October 2026). Each point was
+confirmed on the released executables 1.95.4 and 1.94.1, not only read off the source, and
+each has a small example that runs on the data bundled with this repository (`tests/data`,
+synthetic, made by `tests/make_test_data.py`).
+
+None of these was found on the two issue trackers (github.com/jianyangqt/gcta and
+github.com/JianYang-Lab/GCTA, searched 17 November 2026).
+
+With `--gcta-compat`, cojo_fast reproduces GCTA wherever GCTA's output is defined, including
+where it is surprising. By default it corrects two of the points below (2 and 5) and notes
+in the log when a correction changed something. Where GCTA's output is not defined (memory
+that was never written, point 1), cojo_fast says so in its log and writes the values GCTA
+evidently means to write.
+
+## 1. `.cma.cojo` is not usable after `--cojo-top-SNPs` or `--cojo-p` above 0.001
+
+In these two modes the last three columns of `.cma.cojo` (bC, bC_se, pC) do not hold
+conditional results. The first rows hold the joint estimates of the selected SNPs (the
+content of `.jma.cojo`), printed next to unrelated SNPs, and the rows after them hold
+whatever follows in memory.
+
+```bash
+cd tests/data
+gcta64 --bfile panel --cojo-file gwas.ma --cojo-top-SNPs 3 --out demo
+cut -f2,11-13 demo.jma.cojo        # bJ, bJ_se, pJ of the three selected SNPs
+cut -f2,11-13 demo.cma.cojo | head # the same three triples in rows 1-3, then garbage
+```
+
+Cause: `stepwise_slct` ends with
+
+```cpp
+if (_jma_p_cutoff > 1e-3) {                     // line 459
+    LOGGER << "Performing backward elimination..." << endl;
+    slct_stay(slct, bC, bC_se, pC);             // line 461
+}
+```
+
+`slct_stay` hands its three arguments to `massoc_joint` as bJ, bJ_se and pJ, which resizes
+them to the number of selected SNPs (lines 535-537) and fills them with the joint results.
+`massoc_cond_output` (line 369) then reads one element per remaining SNP from vectors that
+are only as long as the list of selected SNPs. `--cojo-top-SNPs` sets the threshold to 0.5
+(line 247), so it always takes this path.
+
+The files `.jma.cojo` and `.ldr.cojo` are not affected.
+
+cojo_fast: writes the conditional results given the selected SNPs, and a note in the log.
+Only the first ten columns of this file can be compared with GCTA.
+
+## 2. `.cma.cojo` rows are shifted after a SNP is dropped in the last round
+
+In the plain `--cojo-slct` the conditional results are computed for all remaining SNPs at
+the start of each round. When the best candidate fails the collinearity test, GCTA removes
+it from the list of remaining SNPs but not from the three result vectors:
+
+```cpp
+pC_buf.erase(pC_buf.begin() + m);               // line 483
+remain.erase(remain.begin() + m);               // line 484
+```
+
+(`pC_buf` is a copy; `bC`, `bC_se` and `pC` keep their length.) If this happens in the round
+that ends the selection, the SNP after the dropped one is printed with the dropped SNP's
+result, the next SNP with the result of the one before it, and so on: from the dropped SNP
+on, the columns bC, bC_se and pC are shifted down by one row, and by one more row for every
+further SNP dropped in that round. The log line "N SNPs filtered by collinearity test are
+not included in the output" appears whenever SNPs were dropped in any round; the shift only
+happens for those dropped in the last one.
+
+```bash
+cd tests/data
+gcta64    --bfile panel --cojo-file gwas.ma --cojo-slct --cojo-p 1e-5 --out stock
+cojo_fast --bfile panel --cojo-file gwas.ma --cojo-slct --cojo-p 1e-5 --out fixed
+paste <(cut -f2,11-13 stock.cma.cojo) <(cut -f2,11-13 fixed.cma.cojo) | sed -n '24,28p'
+```
+
+(a run that selects 140 SNPs and drops several hundred; 961 of the 984 rows of GCTA's file
+carry the result of another SNP, for example `rs100048` shows bC = 0.00414518, which is the
+value of `rs100043`, the SNP printed above it). With `--gcta-compat` cojo_fast writes
+GCTA's file byte for byte (case `slct_p1e5` of the bundled tests).
+
+On real data this happens at loci with several signals. Of 24 GWAS loci run with
+`--cojo-slct --cojo-p 5e-8` on the 1000 Genomes EUR panel and recomputed from the formulas
+in R (`validation/check_pieces.R`), two had SNPs dropped by the collinearity test: an HDL
+locus on chromosome 12 (13 SNPs selected, 2 dropped) and a gout locus on chromosome 4 (76
+selected, 123 dropped). In GCTA's `.cma.cojo` of these two, 392 of 901 and 494 of 7,452
+rows have `NA` where the recomputation has a value or the reverse, and bC differs from the
+recomputation by a relative difference of up to 94 and 4,900. The file cojo_fast writes
+by default agrees with the recomputation in every row as closely as 6 printed digits
+allow (largest relative difference 5e-6). So do all files of the other 22 loci, and the
+`.jma.cojo` and `.ldr.cojo` of these two.
+
+cojo_fast: writes the aligned rows and notes in the log that GCTA's would be shifted.
+`--gcta-compat` reproduces the shifted rows (`--gcta-compat --cojo-fix-cma` aligns them
+again). The `.jma.cojo` and `.ldr.cojo` files are the same either way.
+
+## 3. `--cojo-backward` gives wrong results
+
+```bash
+cd tests/data
+gcta64 --bfile panel --cojo-file gwas.ma --cojo-joint    --extract joint.txt --out joint
+gcta64 --bfile panel --cojo-file gwas.ma --cojo-backward --extract joint.txt --cojo-p 1e-20 --out backward
+cut -f2,11-13 joint.jma.cojo backward.jma.cojo
+```
+
+After the first SNP is removed, the joint estimates of the SNPs that stay are wrong (for
+example a SNP with joint p = 0.07 among the 12 comes out with p = 4e-71 among the 8 that
+are kept), and their standard errors are those of other SNPs of the first fit.
+
+Cause: `erase_B_and_Z` returns before it recomputes the two inverse matrices when the
+matrix Z does not exist, which is the case in backward selection:
+
+```cpp
+if (_Z_N.cols() < 1) return;                    // line 810
+...
+_B_i = ldlt_B.solve(_B_i).eval();               // line 818, never reached
+```
+
+The next `massoc_joint` multiplies the inverse of the previous, larger matrix with the
+vectors of the smaller set. The option is not on GCTA's documentation page.
+
+cojo_fast: the option is not ported and stops with a message.
+
+## 4. `--cojo-actual-geno` does nothing
+
+`main/option.cpp`, lines 881-883: the flag sets `massoc_actual_geno_flag = false` and prints
+"--cojo-actual-geno is deprecated currently." The run is the ordinary one. cojo_fast accepts
+the option and does the same.
+
+## 5. When p-values underflow, the first SNP in the file wins, not the strongest
+
+A conditional chi-square above about 1,417 (|z| above 37.6) has a p-value below the
+smallest double and is stored as exactly 0. `slct_entry` picks the SNP with the smallest
+conditional p-value (`min_element`, line 475), which returns the first of several zeros. At
+very strong loci the second and later signals are therefore chosen by position in the
+panel, not by strength. (The first SNP of a run is chosen on the chi-square itself, line
+405, and is not affected.)
+
+The bundled case `ma_huge_z` shows it: with `--gcta-compat` cojo_fast takes the SNPs GCTA
+takes, by default a different set.
+
+cojo_fast: among SNPs whose conditional p-value is exactly 0 it takes the one with the
+largest conditional chi-square, which is what GCTA's own first step does, and notes in the
+log in how many rounds this changed the choice. Every other round is decided as in GCTA,
+including the rare tie between equal p-values above 0 (SNPs in perfect LD with identical
+summary statistics, whose chi-squares differ only by rounding). `--gcta-compat` takes the
+first in panel order also among zeros, as GCTA does.
+
+## 6. How the summary statistics file is read
+
+`read_metafile` reads the file with C++ stream extraction, with these consequences, all
+reproduced by cojo_fast:
+
+* The header line is only checked for having at least seven fields; the columns are taken
+  by position: SNP A1 A2 freq b se p N. Extra columns are ignored.
+* A row is skipped if b, se, p or N is `NA` or `.`, or if se is the text `0`. A standard
+  error written `0.0` is not skipped; its SNP gets an infinite chi-square and is selected.
+* The frequency is not checked for being `NA`: it is read with `atof`, which gives 0.
+* If the file does not end with a line break, the last row is dropped silently (line 58).
+* An empty line in the middle repeats the values of the previous row in the wrong fields
+  and usually ends the run with `Error: in line: ""`.
+* If a SNP occurs twice, the first row counts.
+* A1 is compared with both alleles of the panel after conversion to upper case; A2 is not
+  compared with anything.
+* The p column is not used: p is recomputed from b and se.
+* All rows that pass the `NA` checks count towards the phenotypic variance (the median of
+  2 f (1-f) N se^2 + ...), also those of SNPs that are not in the panel.
+
+## 7. How the panel is read
+
+* The chromosome in the variant file must be an integer. At the first line where it is not
+  (`X`, `chr1`), GCTA stops reading the file without a message and continues with the
+  variants read so far (`read_bimfile`, main/data.cpp line 158).
+* A variant name that occurred before is renamed to `<name>_<row number>`.
+* Samples with missing genotypes are counted as having the mean genotype.
+* GCTA does not distinguish founders from non-founders: all samples of the fileset are used.
+* For a single region GCTA reads the whole variant file and walks through the whole
+  genotype file one byte at a time; on a panel of 15 million variants and 12,000 samples
+  that alone takes minutes. This is where most of cojo_fast's speed comes from.
+
+## 8. GCTA 1.94.1 and 1.95.4 differ in one file
+
+On the 130 bundled cases the two releases write the same `.jma.cojo`, `.ldr.cojo`,
+`.cma.cojo` (where it is defined), `.given.cojo` and `.badsnps` files, byte for byte, and
+stop with the same messages. They differ in the layout of `.freq.badsnps`:
+
+```
+1.94.1:  SNP  A1  A2  RefA  geno_freq  freq
+1.95.4:  SNP  summary_A1  summary_A2  summary_A1_freq  geno_A1  geno_A2  geno_A1_freq
+```
+
+(the same SNPs and the same two frequencies). cojo_fast writes the layout of 1.95.4.
+
+## 9. Options are checked twice, and the panel is filtered before anything else
+
+GCTA 1.9x first hands the command line to a newer front end (`src/main.cpp`, `src/Geno.cpp`
+and others), which looks at some options, and then to the older parser (`main/option.cpp`),
+which runs the analysis. For COJO this means:
+
+* An option given twice stops the run (`invalid multiple options: --maf`), also a flag such
+  as `--cojo-slct`.
+* `--maf` and `--max-maf` must be numbers between 0 and 0.5 with `--maf` not above
+  `--max-maf`; the messages come from the front end (`value specified for --max-maf can't be
+  smaller than that for --min-maf`, also for `--maf 0.6` alone). `--max-maf 0` passes the
+  front end and stops in the older parser (`--max-maf should be > 0.`).
+* `--max-maf` with a value that is not a number ends GCTA with an uncaught C++ exception
+  (`terminate called after throwing an instance of 'std::invalid_argument'`, signal 6).
+  cojo_fast stops with a message and exit status 2.
+* `--maf` and `--max-maf` filter the whole panel before the summary statistics are opened.
+  If no variant of the panel is left, the run stops with `no SNP is retained for analysis.`
+  whatever the summary statistics are. If variants are left but none of them is in the
+  summary statistics, the message is `none of the SNPs in the GWAS summary data can be found
+  in the genotype data.`. Variants with one genotype in all samples always pass `--max-maf`.
+
+cojo_fast gives the same messages in these cases (bundled cases `maf_*`, `maxmaf_*`,
+`twice_*`). For other invalid command lines (unknown options, missing values, files that do
+not exist) both programs stop, with different wording.
+
+## 10. Memory that was never written
+
+Three places read memory that was never written; GCTA's result there depends on what the
+memory happens to hold. cojo_fast stops with a message in the first two cases. In the third
+it does what GCTA does for every content of that memory where that is determined, and stops
+with a message where it is not.
+
+* `slct_entry` (line 475): if every remaining SNP is dropped by the collinearity test
+  within one round, `min_element` is applied to an empty vector.
+* `read_metafile` (line 90): if no row of the summary statistics is usable, the median of
+  an empty vector is taken.
+* `init_B` / `insert_B_and_Z` (lines 637-644, 728-732): Eigen's `SimplicialLDLT` stops at
+  a pivot that is exactly zero (two identical SNPs in `--cojo-joint` or `--cojo-cond`, or a
+  SNP without variance in the panel). GCTA does not look at the status of the
+  factorisation; it reads the pivots that were not computed and an inverse that was not
+  filled in. Two cases:
+  * A pivot before the zero one exists. The test of line 639 (smallest pivot negative, or
+    largest over smallest above 900) then fails for every content of the unwritten pivots,
+    and the set is rejected as collinear. cojo_fast does the same. This is what happens with
+    two identical SNPs, and with a SNP without variance that is not eliminated first.
+  * The zero pivot is the first one (a SNP without variance that is eliminated first; always
+    so when it is the only SNP). All other pivots are unwritten memory. Where they read as
+    zero the test passes (0/0 is not above 900) and GCTA carries on: the results that depend
+    on that SNP are `nan`. Where they read as anything else the set is rejected as collinear.
+    Examples on the bundled data (`tests/data`, panel `panel_mono`, `--diff-freq 1`):
+
+    | given SNPs | GCTA 1.95.4 and 1.94.1 | the same source built with GCC 8 on this machine |
+    |---|---|---|
+    | `--cojo-joint --extract`: rs100730, rs100755 (neither has variance) | "collinearity problem" | finishes, `nan` in `.jma.cojo` |
+    | `--cojo-cond`: rs100730 alone | finishes, 1,146 rows with `nan` | the same |
+
+    and in the campaign, `--cojo-cond` on two SNPs at the APOE locus with a panel of 40
+    samples, in which one of them has no carrier: GCTA finishes and writes `-nan` as the
+    conditional effect and p-value of 3,633 SNPs. cojo_fast stops in this case with exit
+    status 2 and the message `the SNP [...] has no variance in the reference panel and comes
+    first in the model; GCTA's result is undefined in this case`. Removing the SNP (for
+    instance with `--maf`) gives a defined run in both programs.

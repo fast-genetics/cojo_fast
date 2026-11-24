@@ -1,0 +1,130 @@
+# Using cojo_fast (notes for AI agents and scripts)
+
+`cojo_fast` is one command-line binary. It runs GCTA-COJO (conditional and joint analysis of
+GWAS summary statistics) and writes the files GCTA 1.95.4 writes, much faster. Use it when
+many loci, traits or genes have to be analysed; for a handful, GCTA itself is fine.
+
+## Get it
+
+```bash
+curl -L -o cojo_fast https://github.com/fast-genetics/cojo_fast/releases/latest/download/cojo_fast-x86_64-linux
+chmod +x cojo_fast && ./cojo_fast selftest     # Linux x86-64, glibc 2.17 or newer, nothing else needed
+```
+
+Container: `apptainer pull docker://ghcr.io/fast-genetics/cojo_fast:latest` (or `docker run ghcr.io/fast-genetics/cojo_fast:latest`).
+
+## Pick the mode
+
+| you have | command |
+|---|---|
+| an existing `gcta64 ... --cojo-...` command | the same command with `cojo_fast` in place of `gcta64` |
+| many runs on the same reference panel | `cojo_fast batch --jobs jobs.tsv ...` |
+| summary statistics in a tabix-indexed table, many windows or genes | `cojo_fast batch` with `chr`, `start`, `end` columns |
+| results that must equal GCTA 1.95.4 byte for byte | add `--gcta-compat` (by default two errors of GCTA are corrected, see README) |
+
+Every command prints its options with `--help`. Nothing is read from stdin, nothing is
+interactive, there is no config file. An unknown or unported option stops the program
+(exit status 2) instead of being ignored.
+
+## One run, GCTA's interface
+
+```bash
+cojo_fast --bfile panel --chr 6 --cojo-file trait.ma --cojo-slct --cojo-p 5e-8 --out out/trait_chr6
+```
+
+Inputs
+
+* `--bfile`: PLINK1 binary fileset (the three files `panel.bed`, `panel.bim`, `panel.fam`).
+  Chromosome codes must be integers (GCTA stops reading at the first one that is not).
+* `--cojo-file`: text file with a header and the columns `SNP A1 A2 freq b se p N`, in this
+  order (the header names are not read). **A1 is the effect allele, `freq` the frequency of
+  A1, `b` the effect of A1.** `SNP` must equal the variant name in the panel. The `p`
+  column is not used (p is recomputed from b and se).
+
+Analyses (one is required)
+
+* `--cojo-slct`: select independent signals. Outputs `.jma.cojo` (selected SNPs with joint
+  effects bJ, bJ_se, pJ), `.ldr.cojo` (LD between them), `.cma.cojo` (all other SNPs
+  conditional on the selected ones: bC, bC_se, pC).
+* `--cojo-top-SNPs N`: select N signals whatever their p-value.
+* `--cojo-joint`: joint fit of all SNPs in the input (restrict them with `--extract`).
+* `--cojo-cond FILE`: all SNPs conditional on the SNPs listed in FILE. Outputs `.cma.cojo`
+  and `.given.cojo`.
+
+Defaults (GCTA's): `--cojo-p 5e-8`, `--cojo-wind 10000` (kb), `--cojo-collinear 0.9`,
+`--diff-freq 0.2`, one thread.
+
+Exit status: 0 = finished (also when nothing was selected: then there is no `.jma.cojo`),
+1 = stopped with an error GCTA also stops with (the message is GCTA's), 2 = an option that
+is not available or a situation where GCTA's own result is undefined.
+
+## Many runs: `batch`
+
+```bash
+cojo_fast batch --jobs jobs.tsv --bfile panel --out results/run1 --threads 8 --cojo-slct
+```
+
+`jobs.tsv` (tab-separated, header line):
+
+| column | meaning |
+|---|---|
+| `job_id` | required, unique |
+| `ma` | a COJO input file, or leave it out and give |
+| `chr`, `start`, `end` | a window (1-based, inclusive) of a tabix-indexed table |
+| `sumstats` | the table of this job (default `--sumstats`) |
+| `phenotype` | keep only rows with this value in the phenotype column (gene of a QTL table) |
+| `options` | GCTA options of this job, added to those on the command line |
+| `bfile` | panel of this job (default `--bfile`) |
+| `format` | `gwas-ssf` or `eqtl-catalogue` (default `--format`) |
+
+Table formats: `gwas-ssf` = GWAS Catalog columns (`chromosome`, `base_pair_location`,
+`effect_allele`, `other_allele`, `beta`, `standard_error`, `effect_allele_frequency`,
+`p_value`, `n`); `eqtl-catalogue` = eQTL Catalogue columns, effect allele `alt`, frequency
+`ac/an`, sample size `an/2`, phenotype `molecular_trait_id`. Other tables: name the columns
+with `--chr-col --pos-col --a1-col --a2-col --beta-col --se-col --p-col --freq-col`
+(or `--ac-col` and `--an-col`), `--n-col` or `--n VALUE`, `--phenotype-col`. Rows are matched
+to the panel by chromosome, position and the pair of alleles, in either order.
+
+Outputs (`--out PREFIX`)
+
+* `PREFIX.jobs.tsv`: one row per job: `status` (`ok` or `error`), `ma_rows`, `n_matched`,
+  `n_selected` (0 = no signal), `seconds`, `message` (GCTA's error message).
+* `PREFIX.jma.tsv`: the selected SNPs of all jobs; GCTA's `.jma.cojo` columns after `job_id`.
+* `PREFIX.cma.tsv.gz` with `--cma`, `PREFIX.ldr.tsv` with `--ldr`.
+* `--stock-files DIR`: GCTA's own files per job (`DIR/<job_id>.jma.cojo`, ...).
+* `--write-ma DIR`: the COJO input built from a table, to run GCTA on the same input.
+* `--resume`: continue an interrupted batch (jobs already in `PREFIX.jobs.tsv` are skipped).
+
+Exit status: 0 = all jobs ran, 1 = some jobs ended with an error (see the `message`
+column), 2 = bad arguments.
+
+Check after a batch: the `status` counts, and `message` of the rows with `error`. The usual
+messages are "none of the SNPs in the GWAS summary data can be found in the genotype data"
+(names or alleles do not match the panel) and "there is a collinearity problem of the
+given list of SNPs" (`--cojo-joint` or `--cojo-cond` with SNPs in near-perfect LD).
+
+## Things that go wrong
+
+* **Allele and frequency orientation.** `freq` must be the frequency of A1 and `b` its
+  effect. GCTA (and cojo_fast) only checks that `freq` is within `--diff-freq` (0.2) of the
+  panel's frequency of A1; a file whose frequency refers to the other allele loses the
+  SNPs with frequency away from 0.5 to `.freq.badsnps` and keeps the others with wrong
+  variance terms. In eQTL Catalogue tables the `maf` column is not allele-specific; use
+  `ac/an` (the `eqtl-catalogue` format does).
+* **SNP names.** In single-run mode the `SNP` column must equal the panel's variant names
+  exactly. In batch table mode names are not needed.
+* **No frequency or no N in the summary statistics.** Rows whose frequency is `NA` are left
+  out in batch table mode; in a `.ma` file `NA` frequency reads as 0. N must be at least 10.
+* **Many signals.** A run that selects hundreds of SNPs (lenient `--cojo-p`, or a reference
+  panel that does not fit the GWAS) is what GCTA computes too, and it is slow in both.
+* **`.cma.cojo` after `--cojo-top-SNPs` or `--cojo-p` above 0.001**: GCTA's own file is
+  unusable there; cojo_fast's holds the conditional results. See README and
+  docs/GCTA_NOTES.md before comparing the two.
+* **A result differs from GCTA in the last digit of a p-value** when the two ran on
+  different machines: p-values use the machine's C library `exp()`.
+
+## Do not
+
+* Do not pass VCF, BGEN or PLINK2 filesets; convert with `plink2 --make-bed` first.
+* Do not expect `--cojo-sblup`, `--cojo-backward`, `--mbfile` or non-COJO analyses of GCTA.
+* Do not give `--out` in a job's `options` column; batch outputs go to the batch's `--out`.

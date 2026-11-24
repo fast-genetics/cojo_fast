@@ -1,0 +1,5 @@
+SNP	summary_A1	summary_A2	summary_A1_freq	geno_A1	geno_A2	geno_A1_freq
+rs100326	T	A	0.99	T	A	0.668333
+rs100396	A	T	0.527	A	T	0.175
+rs100534	G	T	0.68737	G	T	0.343333
+rs100604	G	C	0.51662	G	C	0.183333
