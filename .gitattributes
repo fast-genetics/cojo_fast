@@ -1,0 +1,2 @@
+# GitHub counts the GCTA summary-statistics files (.ma) of the tests as Wolfram Language
+*.ma -linguist-detectable
