@@ -128,3 +128,21 @@ given list of SNPs" (`--cojo-joint` or `--cojo-cond` with SNPs in near-perfect L
 * Do not pass VCF, BGEN or PLINK2 filesets; convert with `plink2 --make-bed` first.
 * Do not expect `--cojo-sblup`, `--cojo-backward`, `--mbfile` or non-COJO analyses of GCTA.
 * Do not give `--out` in a job's `options` column; batch outputs go to the batch's `--out`.
+
+## Where the work is tracked
+
+* The organisation's board is https://github.com/orgs/fast-genetics/projects/1.
+* Every issue of the organisation is filed in one repository,
+  [fast-genetics/skills](https://github.com/fast-genetics/skills/issues), whatever tool it is
+  about, and is added to the board automatically. Do not file issues in the tool
+  repositories or in `.github`.
+* Labels: the tool (`cojo_fast`, `susie_fast`, `skills`, `org`), `new-tool`, and what an issue
+  waits for (`decision`, `needs-owner`, `needs-cluster`).
+* Before starting work, read the open issues; when work is done, tick its boxes or close the
+  issue and name the commit. A project board cannot be read through a repository's API, so
+  an agent without access to it reads the issue list instead, which holds the same items:
+  `gh api "repos/fast-genetics/skills/issues?state=open&per_page=100"`.
+* The rules for contributions are in
+  [CONTRIBUTING.md](https://github.com/fast-genetics/skills/blob/main/CONTRIBUTING.md), the
+  method for making a tool in the
+  [`port-tool` skill](https://github.com/fast-genetics/skills/blob/main/plugins/fast-genetics/skills/port-tool/SKILL.md).
