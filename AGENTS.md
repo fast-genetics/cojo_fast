@@ -64,7 +64,7 @@ is not available or a situation where GCTA's own result is undefined.
 cojo_fast batch --jobs jobs.tsv --bfile panel --out results/run1 --threads 8 --cojo-slct
 ```
 
-`jobs.tsv` (tab-separated, header line):
+The panel is read once for all jobs. `jobs.tsv` (tab-separated, header line):
 
 | column | meaning |
 |---|---|
