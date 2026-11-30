@@ -192,7 +192,6 @@ repository:
 - [docs/VALIDATION_REPORT.md](docs/VALIDATION_REPORT.md): what was tested and the results; [docs/VALIDATION.md](docs/VALIDATION.md): how to repeat it
 - [docs/GCTA_NOTES.md](docs/GCTA_NOTES.md): what was learned about GCTA-COJO while porting it
 - [docs/DETAILS.md](docs/DETAILS.md): all timings, both ways of calling it, what "the same numbers" means exactly, and every difference from GCTA with its counts
-- Agent skill: [fast-genetics/skills](https://github.com/fast-genetics/skills)
 - [Contributing](https://github.com/fast-genetics/skills/blob/main/CONTRIBUTING.md), and how to report a result that differs from the original
 
 Written by Claude (Anthropic's AI model) under the direction of nickhir.
