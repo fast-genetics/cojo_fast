@@ -12,3 +12,13 @@ jobs:
         run: target/release/cojo_fast selftest
       - name: Bundled cases against the stored results of stock GCTA 1.95.4
         run: cargo test --release --locked -- --nocapture
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks over the whole history of this branch
+        run: |
+          curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz | tar xz gitleaks
+          ./gitleaks git --redact --no-banner .
