@@ -1,0 +1,30 @@
+# Apptainer / Singularity image of the original that cojo_fast is compared with:
+# GCTA 1.95.4 for Linux x86-64, the released executable, checked against its SHA-256.
+#   apptainer build gcta_original.sif container/original/gcta_original.def     (from the repository root, no root needed)
+#   apptainer exec gcta_original.sif gcta64 --bfile panel --cojo-file trait.ma --cojo-slct --out result
+# The download is an AppImage. It is unpacked once, so the image does not need FUSE;
+# /opt/gcta/usr/bin/gcta64 is the same program.
+Bootstrap: docker
+From: debian:bookworm-slim
+
+%post
+    apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip && apt-get clean && rm -rf /var/lib/apt/lists/*
+    cd /tmp
+    curl -sSL -o gcta.zip https://yanglab.westlake.edu.cn/software/gcta/bin/gcta-1.95.4-linux-x86_64.zip
+    echo "336f7cf98a3b588d52ba6ae670a54341e7005645242f0531e97a3deff02eec33  gcta.zip" | sha256sum -c -
+    unzip -q gcta.zip
+    chmod +x gcta-1.95.4-linux-x86_64/gcta64
+    ./gcta-1.95.4-linux-x86_64/gcta64 --appimage-extract > /dev/null
+    mv squashfs-root /opt/gcta
+    chmod -R a+rX /opt/gcta
+    ln -s /opt/gcta/usr/bin/gcta64 /usr/local/bin/gcta64
+    rm -rf /tmp/gcta.zip /tmp/gcta-1.95.4-linux-x86_64 /tmp/__MACOSX
+
+%test
+    gcta64 | grep -q "version v1.95.4 Linux"
+
+%runscript
+    exec gcta64 "$@"
+
+%help
+    GCTA 1.95.4 (Yang Lab, Westlake University), the original whose COJO module cojo_fast reproduces.
