@@ -11,10 +11,10 @@ curl -L -o cojo_fast https://github.com/fast-genetics/cojo_fast/releases/latest/
 chmod +x cojo_fast && ./cojo_fast selftest     # Linux x86-64, glibc 2.17 or newer, nothing else needed
 ```
 
-Other platforms, same release page: `cojo_fast-aarch64-linux`, `cojo_fast-aarch64-macos` (M chips),
-`cojo_fast-x86_64-macos`, `cojo_fast-x86_64-windows.exe`. All of them write the same bytes as the
-Linux x86-64 binary on the bundled cases. Container: `cojo_fast.sif` on the release page
-(`apptainer run cojo_fast.sif ...`).
+Other platforms, same release page: `cojo_fast-aarch64-linux`, `cojo_fast-arm64-macos` (M chips),
+`cojo_fast-x86_64-windows.exe`. All of them write the same bytes as the Linux x86-64 binary on
+the bundled cases. Container: `apptainer pull docker://ghcr.io/fast-genetics/cojo_fast:latest`
+(or `docker run ghcr.io/fast-genetics/cojo_fast:latest`); the release page also has a `.sif` file.
 
 ## Pick the mode
 
@@ -179,7 +179,7 @@ cargo test --release      # about three minutes
 | `src/cli.rs`, `src/main.rs` | options and help texts; `selftest` |
 | `tests/make_golden.py`, `tests/make_test_data.py` | make the bundled cases (the first needs GCTA 1.95.4) |
 | `validation/` | job lists, the runner and the comparison against stock GCTA; `validation/bench/` the benchmarks; `validation/oracle/` a reference program built from GCTA's source |
-| `container/` | `cojo_fast.def` and `build_sif.sh` (image from the released binary), `Dockerfile`, `original/` (GCTA 1.95.4) |
+| `container/` | `Dockerfile` and `cojo_fast.def` (built from source), `original/` (GCTA 1.95.4) |
 | `docs/` | `VALIDATION.md`, `BENCHMARKS.md`, `GCTA_NOTES.md` (what was learned about GCTA), `DETAILS.md`, charts in `img/` |
 
 ## Rules for a change
@@ -203,18 +203,23 @@ cargo test --release      # about three minutes
   `tests/make_test_data.py`), run that script with GCTA 1.95.4, for example in the container of
   `container/original/`, and commit the data, the expected files and the manifest row. Only
   synthetic or public data.
-* **Platforms.** Linux x86-64 is the reference. macOS (Apple silicon and Intel), Windows
-  x86-64 and Linux arm64 are built natively and must pass the same tests. No code that only
+* **Platforms.** Linux x86-64 is the reference. macOS on Apple silicon, Windows x86-64 and
+  Linux arm64 are built natively and must pass the same tests. No code that only
   one architecture can run without a portable path beside it. Check the other targets before
   pushing: `cargo check --release --tests --target aarch64-apple-darwin` (and
   `x86_64-pc-windows-msvc`, `aarch64-unknown-linux-gnu`), after `rustup target add`.
 * **CI minutes are limited** (2,000 a month while the repository is private; a macOS minute
-  counts ten times, a Windows minute twice). `native.yml` builds and tests the other
-  platforms and runs on a release tag or by hand (`gh workflow run native.yml --ref <branch>`),
-  not on every push. Its macOS job takes about seven minutes.
+  counts ten times, a Windows minute twice). `ci.yml` runs on Linux only, once per pull
+  request and on main. `release.yml` builds and tests all four platforms on a version tag, or
+  by hand without publishing anything (the command is at the top of the file); run it by
+  hand once before tagging a change that touches platform-specific code. Both files are the
+  templates of the port-tool skill.
 * **Releasing.** Tag `vX.Y.Z` on a commit of main that CI has tested. `release.yml` attaches
-  the binaries of all platforms. Then build the Apptainer image locally and attach it:
-  `container/build_sif.sh X.Y.Z`. No container image is built in a GitHub Action.
+  the binaries of the four platforms and pushes the Docker image. The Apptainer image is
+  built locally from a clean checkout of the tag (`apptainer build cojo_fast-X.Y.Z-x86_64.sif
+  container/cojo_fast.def`), checked with `selftest`, and attached to the release with its
+  checksum. The container of the original (`container/original/`) is built the same way and
+  kept in a release of its own, `original-gcta-1.95.4`.
 * Benchmarks: `validation/benchmark.py` times stock GCTA and cojo_fast on a job list;
   `validation/bench/` holds the job lists and the scripts that turn the timings into
   `docs/BENCHMARKS.md` and the charts.
