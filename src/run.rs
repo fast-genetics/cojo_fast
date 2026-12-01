@@ -48,10 +48,13 @@ pub struct Opts {
     pub out_pc_thresh: f64,
     /// significant digits in the output files (GCTA: 6)
     pub precision: usize,
-    /// --cojo-fix-cma (now the default unless --gcta-compat)
-    pub fix_cma: bool,
-    /// --gcta-compat: reproduce GCTA 1.95.4 also where it is wrong (the .cma.cojo rows it
-    /// shifts, the first in panel order among conditional p-values that underflow to 0)
+    /// --cma-rows aligned|shifted, if given (--cojo-fix-cma is the old name of `aligned`)
+    pub cma_rows_aligned: Option<bool>,
+    /// --zero-p-ties chisq|first, if given
+    pub zero_ties_by_chisq: Option<bool>,
+    /// --exact (also --gcta-compat): reproduce GCTA 1.95.4 also where it is wrong (the
+    /// .cma.cojo rows it shifts, the first in panel order among conditional p-values that
+    /// underflow to 0). Each of the two has a switch of its own, which wins over this one.
     pub gcta_compat: bool,
     /// compute and return the .cma.cojo content of a selection run
     pub want_cma: bool,
@@ -92,7 +95,8 @@ impl Default for Opts {
             diff_freq: 0.2,
             out_pc_thresh: -1.0,
             precision: 6,
-            fix_cma: false,
+            cma_rows_aligned: None,
+            zero_ties_by_chisq: None,
             gcta_compat: false,
             want_cma: true,
             quiet: false,
@@ -1111,8 +1115,9 @@ fn analyse_into(out: &mut Outputs, bim: &Bim, mt: &Matched, n_keep: usize, o: &O
         let mut eng = Engine::new(d, par);
         eng.compute_cma = o.want_cma;
         eng.exhaustive = std::env::var("COJO_FAST_EXHAUSTIVE").is_ok();
-        eng.rank_by_chisq = !o.gcta_compat;
-        let fix_cma = o.fix_cma || !o.gcta_compat;
+        let by_chisq = o.zero_ties_by_chisq.unwrap_or(!o.gcta_compat);
+        eng.rank_by_chisq = by_chisq;
+        let fix_cma = o.cma_rows_aligned.unwrap_or(!o.gcta_compat);
         let mut slct: Vec<usize>;
         let mut sel: Option<SelectOutcome> = None;
         if !o.joint {
@@ -1129,19 +1134,19 @@ fn analyse_into(out: &mut Outputs, bim: &Bim, mt: &Matched, n_keep: usize, o: &O
                 log.say(l);
             }
             if eng.zero_ties > 0 {
-                if o.gcta_compat {
+                if !by_chisq {
                     log.say(format!(
-                        "Note: in {} round(s) of the selection more than one SNP had a conditional p-value of 0 (below the smallest double); as in GCTA 1.95.4 (--gcta-compat), the first of them in panel order was taken, which need not be the strongest.",
+                        "Note: in {} round(s) of the selection more than one SNP had a conditional p-value of 0 (below the smallest double); as in GCTA 1.95.4 (--exact or --zero-p-ties first), the first of them in panel order was taken, which need not be the strongest.",
                         eng.zero_ties
                     ));
                 } else {
                     log.say(format!(
-                        "Note: in {} round(s) of the selection more than one SNP had a conditional p-value of 0 (below the smallest double); the one with the largest conditional chi-square was taken. GCTA 1.95.4 takes the first in panel order, a different SNP in {} of these rounds (--gcta-compat reproduces that).",
+                        "Note: in {} round(s) of the selection more than one SNP had a conditional p-value of 0 (below the smallest double); the one with the largest conditional chi-square was taken. GCTA 1.95.4 takes the first in panel order, a different SNP in {} of these rounds (--exact or --zero-p-ties first reproduces that).",
                         eng.zero_ties, eng.zero_ties_changed
                     ));
                 }
             }
-            if eng.zero_ties_changed > 0 && !o.gcta_compat {
+            if eng.zero_ties_changed > 0 && by_chisq {
                 out.not_as_gcta.push("zero_p_choice");
             }
             let r = r?;
@@ -1179,7 +1184,7 @@ fn analyse_into(out: &mut Outputs, bim: &Bim, mt: &Matched, n_keep: usize, o: &O
                 vals = r.vecs;
                 if !aligned {
                     out.cma_note = Some(
-                        "the conditional results in the .cma.cojo file are the ones GCTA 1.95.4 writes (--gcta-compat), but they stand next to the wrong SNPs (GCTA does not remove the results of SNPs it drops in the last round, or of the last SNP it selects). Run without --gcta-compat for the aligned results."
+                        "the conditional results in the .cma.cojo file are the ones GCTA 1.95.4 writes (--exact or --cma-rows shifted), but they stand next to the wrong SNPs (GCTA does not remove the results of SNPs it drops in the last round, or of the last SNP it selects). Run without --exact for the aligned results."
                             .to_string(),
                     );
                 }

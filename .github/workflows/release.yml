@@ -1,6 +1,7 @@
-# On a version tag (v1.2.3): run the tests, build the Linux binary on glibc 2.17 so that it runs
-# on practically every Linux, attach it to a GitHub release, and publish the container image
-# ghcr.io/<owner>/<tool>:<version> (and :latest).
+# On a version tag (v1.2.3), which is put on a commit of main that ci.yml has tested: build the Linux x86-64 binary on glibc 2.17 so that
+# it runs on practically every Linux, attach it to a GitHub release, then build, test and attach
+# the binaries of the other platforms (native.yml). The Apptainer image is not built here: it is
+# built locally from the released binary with container/build_sif.sh and attached to the release.
 name: release
 
 on:
@@ -9,23 +10,15 @@ on:
 
 permissions:
   contents: write
-  packages: write
 
 env:
   TOOL: cojo_fast
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - run: cargo test --release --locked
-
   binary:
-    needs: test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
       - name: Build in manylinux2014 (glibc 2.17), linked to the system maths library on purpose
         run: |
           docker run --rm -v "$PWD":/src -w /src quay.io/pypa/manylinux2014_x86_64 bash -euc '
@@ -48,18 +41,8 @@ jobs:
           gh release create "$GITHUB_REF_NAME" $TOOL-x86_64-linux $TOOL-x86_64-linux.sha256 \
             --title "$TOOL ${GITHUB_REF_NAME#v}" --generate-notes
 
-  container:
-    needs: test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Build, check and push the image
-        run: |
-          IMG=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/$TOOL
-          V=${GITHUB_REF_NAME#v}
-          echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker build -f container/Dockerfile -t $IMG:$V -t $IMG:latest \
-            --label org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY .
-          docker run --rm $IMG:$V selftest
-          docker push $IMG:$V
-          docker push $IMG:latest
+  native:
+    needs: binary
+    uses: ./.github/workflows/native.yml
+    with:
+      upload: true

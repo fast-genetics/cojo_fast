@@ -5,6 +5,9 @@ FROM rust:1-bookworm AS build
 WORKDIR /src
 COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
 COPY src ./src
+# selftest has three bundled cases compiled in
+COPY tests/data ./tests/data
+COPY tests/expected ./tests/expected
 RUN cargo build --release --locked
 
 FROM debian:bookworm-slim
