@@ -27,6 +27,7 @@ output file) and <out>/<tool>.<chunk>.small.txt (the .jma.cojo and .ldr.cojo fil
 selection trace as text). A rerun skips the jobs that are already in the result file.
 """
 import argparse
+import glob
 import hashlib
 import os
 import random
@@ -291,20 +292,33 @@ def main():
     ap.add_argument("--keep", default=None, help="copy the input and every output of each job to this directory")
     ap.add_argument("--extra", default="", help="options added to every run, e.g. '--precision 17'")
     ap.add_argument("--tabix", default="tabix")
+    ap.add_argument("--suffix", default="", help="added to the name of the result file, so that a second worker on the same chunk writes its own file")
+    ap.add_argument("--reverse", action="store_true", help="take the jobs from the end of the list (a second worker on the same chunk)")
     a = ap.parse_args()
     make_ma.TABIX = a.tabix
     t_start = time.time()
     os.makedirs(a.out, exist_ok=True)
     os.makedirs(a.tmp, exist_ok=True)
-    res_path = os.path.join(a.out, f"{a.tool}.{a.chunk:04d}.tsv")
-    small_path = os.path.join(a.out, f"{a.tool}.{a.chunk:04d}.small.txt")
+    res_path = os.path.join(a.out, f"{a.tool}.{a.chunk:04d}{a.suffix}.tsv")
+    small_path = os.path.join(a.out, f"{a.tool}.{a.chunk:04d}{a.suffix}.small.txt")
     cols = ["job_id", "status", "exit", "seconds", "prep_seconds", "host", "ma_md5", "ma_rows", "ma_matched", "n_selected"] + [e.replace(".", "_") + "_md5" for e in EXTS] + ["cma_head_md5", "trace_md5", "message"]
-    done = set()
-    if os.path.exists(res_path):
-        with open(res_path) as f:
-            for line in f:
-                done.add(line.split("\t", 1)[0])
-    else:
+    # Jobs that are done: those in any result file of this tool in the output directory, read
+    # again before every job, so that several workers can share a job list (each writes its
+    # own file; see --suffix and --reverse).
+    seen = {}
+
+    def done_jobs():
+        for path in glob.glob(os.path.join(a.out, f"{a.tool}.[0-9]*.tsv")):
+            try:
+                size = os.path.getsize(path)
+                if seen.get(path, (None,))[0] != size:
+                    with open(path) as f:
+                        seen[path] = (size, {line.split("\t", 1)[0] for line in f})
+            except OSError:
+                pass
+        return set().union(*[v[1] for v in seen.values()]) if seen else set()
+
+    if not os.path.exists(res_path):
         with open(res_path, "w") as f:
             f.write("\t".join(cols) + "\n")
     with open(a.jobs) as f:
@@ -314,8 +328,11 @@ def main():
     env = dict(os.environ)
     env["COJO_ORACLE_TRACE"] = "1"
     env.pop("OMP_NUM_THREADS", None)
-    for i, job in enumerate(jobs):
-        if i % a.nchunks != a.chunk or job["job_id"] in done:
+    order = [(i, job) for i, job in enumerate(jobs) if i % a.nchunks == a.chunk]
+    if a.reverse:
+        order.reverse()
+    for i, job in order:
+        if job["job_id"] in done_jobs():
             continue
         if time.time() - t_start > a.max_seconds:
             print("time budget used up; stopping before job", job["job_id"])
