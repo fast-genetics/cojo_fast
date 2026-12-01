@@ -1,21 +1,34 @@
-# Apptainer / Singularity image of cojo_fast: the released Linux x86-64 binary.
-# Built locally, not in a GitHub Action:  container/build_sif.sh <version>
+# Apptainer / Singularity image of cojo_fast, built from source. From a clean checkout of a tag:
+#   apptainer build cojo_fast.sif container/cojo_fast.def
 #   apptainer run cojo_fast.sif --help
+# To check the image against the stored results of stock GCTA (130 cases):
+#   python3 tests/check_binary.py apptainer run --bind "$PWD" cojo_fast.sif
 Bootstrap: docker
-From: debian:bookworm-slim
+From: rust:1-bookworm
+Stage: build
 
 %files
-    dist/cojo_fast-x86_64-linux /usr/local/bin/cojo_fast
+    Cargo.toml /src/Cargo.toml
+    Cargo.lock /src/Cargo.lock
+    rust-toolchain.toml /src/rust-toolchain.toml
+    src /src/src
+    tests/data /src/tests/data
+    tests/expected /src/tests/expected
 
 %post
-    chmod 755 /usr/local/bin/cojo_fast
+    cd /src && cargo build --release --locked
 
-%test
-    cojo_fast selftest
+Bootstrap: docker
+From: debian:bookworm-slim
+Stage: final
+
+%files from build
+    /src/target/release/cojo_fast /usr/local/bin/cojo_fast
 
 %runscript
     exec cojo_fast "$@"
 
 %help
-    cojo_fast: conditional and joint analysis of GWAS summary statistics (GCTA-COJO),
-    with the output files GCTA writes. Use it as gcta64 is used; add --help for the options.
+    cojo_fast: conditional and joint analysis of GWAS summary statistics (GCTA-COJO) with
+    the numbers GCTA gives. Run with GCTA's options, or with the sub-command batch;
+    --help lists everything.
