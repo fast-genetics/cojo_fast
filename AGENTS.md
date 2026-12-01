@@ -11,7 +11,10 @@ curl -L -o cojo_fast https://github.com/fast-genetics/cojo_fast/releases/latest/
 chmod +x cojo_fast && ./cojo_fast selftest     # Linux x86-64, glibc 2.17 or newer, nothing else needed
 ```
 
-Container: `apptainer pull docker://ghcr.io/fast-genetics/cojo_fast:latest` (or `docker run ghcr.io/fast-genetics/cojo_fast:latest`).
+Other platforms, same release page: `cojo_fast-aarch64-linux`, `cojo_fast-aarch64-macos` (M chips),
+`cojo_fast-x86_64-macos`, `cojo_fast-x86_64-windows.exe`. All of them write the same bytes as the
+Linux x86-64 binary on the bundled cases. Container: `cojo_fast.sif` on the release page
+(`apptainer run cojo_fast.sif ...`).
 
 ## Pick the mode
 
@@ -20,11 +23,26 @@ Container: `apptainer pull docker://ghcr.io/fast-genetics/cojo_fast:latest` (or 
 | an existing `gcta64 ... --cojo-...` command | the same command with `cojo_fast` in place of `gcta64` |
 | many runs on the same reference panel | `cojo_fast batch --jobs jobs.tsv ...` |
 | summary statistics in a tabix-indexed table, many windows or genes | `cojo_fast batch` with `chr`, `start`, `end` columns |
-| results that must equal GCTA 1.95.4 byte for byte | add `--gcta-compat` (by default two errors of GCTA are corrected, see README) |
+| results that must equal GCTA 1.95.4 byte for byte | add `--exact` (by default two errors of GCTA are corrected, see "The two modes") |
 
 Every command prints its options with `--help`. Nothing is read from stdin, nothing is
 interactive, there is no config file. An unknown or unported option stops the program
 (exit status 2) instead of being ignored.
+
+## The two modes
+
+By default cojo_fast corrects two errors of GCTA 1.95.4. `--exact` turns both corrections off
+and gives GCTA's files byte for byte. Each correction also has its own switch, which wins
+over `--exact`. The log says when a correction changed a result.
+
+| Correction | Improved (default) | As GCTA |
+|---|---|---|
+| Several conditional p-values underflow to 0 (|z| above about 37.6): which SNP is selected | `--zero-p-ties chisq`: the largest conditional chi-square | `--zero-p-ties first`: the first of them in panel order |
+| The last round drops a SNP by the collinearity test: the rows of `.cma.cojo` | `--cma-rows aligned`: each result next to its own SNP | `--cma-rows shifted`: shifted by one row |
+
+Every speed-up is in both modes; the improved mode holds corrections only. `--gcta-compat` and
+`--cojo-fix-cma` are the older names of `--exact` and `--cma-rows aligned` and still work.
+Details and examples: [docs/GCTA_NOTES.md](docs/GCTA_NOTES.md).
 
 ## One run, GCTA's interface
 
@@ -128,6 +146,79 @@ given list of SNPs" (`--cojo-joint` or `--cojo-cond` with SNPs in near-perfect L
 * Do not pass VCF, BGEN or PLINK2 filesets; convert with `plink2 --make-bed` first.
 * Do not expect `--cojo-sblup`, `--cojo-backward`, `--mbfile` or non-COJO analyses of GCTA.
 * Do not give `--out` in a job's `options` column; batch outputs go to the batch's `--out`.
+
+# Improving this repository
+
+## Build and test
+
+```bash
+./build.sh                # cargo build --release, copies bin/cojo_fast, runs selftest
+cargo test --release      # about three minutes
+```
+
+* `tests/golden.rs` runs the bundled cases (`tests/data`, 130 runs listed in
+  `tests/expected/manifest.tsv`) with `--exact` and compares the MD5 of every output file with
+  what stock GCTA 1.95.4 wrote. It needs no GCTA. Further tests: batch mode, threads, the
+  code path without AVX2, the full search, and the switches of the two modes.
+* `tests/check_binary.py <command>` does the same comparison for any binary or container.
+* `cojo_fast selftest` checks the arithmetic kernels and three bundled runs.
+* CI (`.github/workflows/ci.yml`) runs the tests and `selftest` on Linux, once per pull
+  request and on main.
+
+## Which file holds what
+
+| File | Holds |
+|---|---|
+| `src/cojo.rs` | the COJO algorithm of GCTA (`main/joint_meta.cpp`), function for function, and the search shortcuts |
+| `src/run.rs` | one run: reading the `.ma` file, the filters, the order of GCTA's steps, the output files and log |
+| `src/sparse.rs` | Eigen's sparse LDLT with its ordering, operation for operation |
+| `src/kernels.rs` | sums over packed genotypes in the order of Eigen's reductions; AVX2 on x86-64, portable elsewhere |
+| `src/stat.rs`, `src/fmtg.rs` | the chi-square tail of DCDFLIB as GCTA calls it; printing numbers as C++ streams do |
+| `src/panel.rs`, `src/pread.rs`, `src/tabix.rs` | PLINK filesets read as GCTA reads them; file reads at an offset; tabix-indexed tables |
+| `src/batch.rs` | `cojo_fast batch`: many runs on one panel |
+| `src/cli.rs`, `src/main.rs` | options and help texts; `selftest` |
+| `tests/make_golden.py`, `tests/make_test_data.py` | make the bundled cases (the first needs GCTA 1.95.4) |
+| `validation/` | job lists, the runner and the comparison against stock GCTA; `validation/bench/` the benchmarks; `validation/oracle/` a reference program built from GCTA's source |
+| `container/` | `cojo_fast.def` and `build_sif.sh` (image from the released binary), `Dockerfile`, `original/` (GCTA 1.95.4) |
+| `docs/` | `VALIDATION.md`, `BENCHMARKS.md`, `GCTA_NOTES.md` (what was learned about GCTA), `DETAILS.md`, charts in `img/` |
+
+## Rules for a change
+
+* A change to anything that affects results (the first six rows of the table) comes with the
+  validation rerun: the bundled cases, and the comparison with stock GCTA on public data
+  ([docs/VALIDATION.md](docs/VALIDATION.md)). `--exact` must keep writing GCTA's files byte for
+  byte.
+* The order of floating-point operations is part of the result. Do not reorder a sum, replace
+  a division by a multiplication, or let the compiler fuse a multiply and an add.
+* **Adding a correction** (an error of GCTA that the default mode should fix): give it a
+  named switch with the improved value as default and GCTA's as the other; make `--exact`
+  select GCTA's; write to the log when it changed a result and name it in `not_as_gcta` of the
+  batch table; add a test to `tests/golden.rs`; count on the public jobs how often it changes
+  a result; describe it in `docs/GCTA_NOTES.md` with GCTA's source line and an example, and
+  in the README's folded section.
+* **Adding a speed-up** that changes no result: show that the bundled cases and the public
+  jobs still give the same files. `COJO_FAST_EXHAUSTIVE=1` turns the search shortcuts off, so
+  a shortcut can be checked against the full search.
+* **Adding a bundled case:** add it to `tests/make_golden.py` (and its data to
+  `tests/make_test_data.py`), run that script with GCTA 1.95.4, for example in the container of
+  `container/original/`, and commit the data, the expected files and the manifest row. Only
+  synthetic or public data.
+* **Platforms.** Linux x86-64 is the reference. macOS (Apple silicon and Intel), Windows
+  x86-64 and Linux arm64 are built natively and must pass the same tests. No code that only
+  one architecture can run without a portable path beside it. Check the other targets before
+  pushing: `cargo check --release --tests --target aarch64-apple-darwin` (and
+  `x86_64-pc-windows-msvc`, `aarch64-unknown-linux-gnu`), after `rustup target add`.
+* **CI minutes are limited** (2,000 a month while the repository is private; a macOS minute
+  counts ten times, a Windows minute twice). `native.yml` builds and tests the other
+  platforms and runs on a release tag or by hand (`gh workflow run native.yml --ref <branch>`),
+  not on every push. Its macOS job takes about seven minutes.
+* **Releasing.** Tag `vX.Y.Z` on a commit of main that CI has tested. `release.yml` attaches
+  the binaries of all platforms. Then build the Apptainer image locally and attach it:
+  `container/build_sif.sh X.Y.Z`. No container image is built in a GitHub Action.
+* Benchmarks: `validation/benchmark.py` times stock GCTA and cojo_fast on a job list;
+  `validation/bench/` holds the job lists and the scripts that turn the timings into
+  `docs/BENCHMARKS.md` and the charts.
+* Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## What must never be written here
 

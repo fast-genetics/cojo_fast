@@ -25,7 +25,7 @@ import os
 import random
 import sys
 
-PANELS = ["kg38_eur", "kg38_all", "interval"]
+PANELS = ["kg38_eur", "kg38_all"]
 HEADER = "job_id\tpanel\tchr\tstart\tend\ttable\tfmt\tgene\topts\tedge"
 
 # name -> options. {P} is replaced by the p-value threshold of the job class.

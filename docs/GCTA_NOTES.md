@@ -7,12 +7,17 @@ confirmed on the released executables 1.95.4 and 1.94.1, not only read off the s
 each has a small example that runs on the data bundled with this repository (`tests/data`,
 synthetic, made by `tests/make_test_data.py`).
 
-None of these was found on the two issue trackers (github.com/jianyangqt/gcta and
-github.com/JianYang-Lab/GCTA, searched 17 November 2026).
+With `--exact`, cojo_fast reproduces GCTA wherever GCTA's output is defined, including
+where it is surprising. By default it corrects two of the points below, each with a switch
+of its own, and notes in the log when a correction changed something:
 
-With `--gcta-compat`, cojo_fast reproduces GCTA wherever GCTA's output is defined, including
-where it is surprising. By default it corrects two of the points below (2 and 5) and notes
-in the log when a correction changed something. Where GCTA's output is not defined (memory
+| Correction | Point | Improved (default) | As GCTA |
+|---|---|---|---|
+| Rows of `.cma.cojo` after a SNP is dropped in the last round | 2 | `--cma-rows aligned` | `--cma-rows shifted` |
+| Which SNP is selected among conditional p-values of 0 | 5 | `--zero-p-ties chisq` | `--zero-p-ties first` |
+
+`--exact` selects GCTA's behaviour for both; a named switch wins over it. Every speed-up is
+in both modes. Where GCTA's output is not defined (memory
 that was never written, point 1), cojo_fast says so in its log and writes the values GCTA
 evidently means to write.
 
@@ -78,7 +83,7 @@ paste <(cut -f2,11-13 stock.cma.cojo) <(cut -f2,11-13 fixed.cma.cojo) | sed -n '
 
 (a run that selects 140 SNPs and drops several hundred; 961 of the 984 rows of GCTA's file
 carry the result of another SNP, for example `rs100048` shows bC = 0.00414518, which is the
-value of `rs100043`, the SNP printed above it). With `--gcta-compat` cojo_fast writes
+value of `rs100043`, the SNP printed above it). With `--exact` cojo_fast writes
 GCTA's file byte for byte (case `slct_p1e5` of the bundled tests).
 
 On real data this happens at loci with several signals. Of 24 GWAS loci run with
@@ -93,7 +98,7 @@ allow (largest relative difference 5e-6). So do all files of the other 22 loci, 
 `.jma.cojo` and `.ldr.cojo` of these two.
 
 cojo_fast: writes the aligned rows and notes in the log that GCTA's would be shifted.
-`--gcta-compat` reproduces the shifted rows (`--gcta-compat --cojo-fix-cma` aligns them
+`--exact` reproduces the shifted rows (`--exact --cma-rows aligned` aligns them
 again). The `.jma.cojo` and `.ldr.cojo` files are the same either way.
 
 ## 3. `--cojo-backward` gives wrong results
@@ -138,14 +143,14 @@ very strong loci the second and later signals are therefore chosen by position i
 panel, not by strength. (The first SNP of a run is chosen on the chi-square itself, line
 405, and is not affected.)
 
-The bundled case `ma_huge_z` shows it: with `--gcta-compat` cojo_fast takes the SNPs GCTA
+The bundled case `ma_huge_z` shows it: with `--exact` cojo_fast takes the SNPs GCTA
 takes, by default a different set.
 
 cojo_fast: among SNPs whose conditional p-value is exactly 0 it takes the one with the
 largest conditional chi-square, which is what GCTA's own first step does, and notes in the
 log in how many rounds this changed the choice. Every other round is decided as in GCTA,
 including the rare tie between equal p-values above 0 (SNPs in perfect LD with identical
-summary statistics, whose chi-squares differ only by rounding). `--gcta-compat` takes the
+summary statistics, whose chi-squares differ only by rounding). `--exact` takes the
 first in panel order also among zeros, as GCTA does.
 
 ## 6. How the summary statistics file is read
