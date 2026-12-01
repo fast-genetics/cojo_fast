@@ -6,6 +6,7 @@ mod cojo;
 mod fmtg;
 mod kernels;
 mod panel;
+mod pread;
 mod prof;
 mod run;
 mod sparse;
@@ -16,7 +17,7 @@ use std::time::Instant;
 
 fn version_banner() -> String {
     format!(
-        "cojo_fast {} (the COJO module of GCTA 1.95.4, two errors corrected unless --gcta-compat; code path: {})",
+        "cojo_fast {} (the COJO module of GCTA 1.95.4, two errors corrected unless --exact; code path: {})",
         env!("CARGO_PKG_VERSION"),
         kernels::code_path()
     )
@@ -98,7 +99,78 @@ fn single(args: &[String]) -> i32 {
     status
 }
 
-/// Check the arithmetic kernels of this build on this machine against the portable code.
+/// The bundled runs of `selftest`: a small synthetic panel and summary statistics
+/// (tests/data), three selections, and what GCTA 1.95.4 wrote for them (tests/expected).
+const SELF_PANEL: [(&str, &[u8]); 4] = [
+    ("panel.bed", include_bytes!("../tests/data/panel.bed")),
+    ("panel.bim", include_bytes!("../tests/data/panel.bim")),
+    ("panel.fam", include_bytes!("../tests/data/panel.fam")),
+    ("gwas.ma", include_bytes!("../tests/data/gwas.ma")),
+];
+type SelfCase = (&'static str, &'static [&'static str], [(&'static str, &'static [u8]); 3]);
+const SELF_CASES: [SelfCase; 3] = [
+    ("slct", &["--cojo-slct"], [
+        ("jma.cojo", include_bytes!("../tests/expected/slct.jma.cojo")),
+        ("badsnps", include_bytes!("../tests/expected/slct.badsnps")),
+        ("freq.badsnps", include_bytes!("../tests/expected/slct.freq.badsnps")),
+    ]),
+    ("slct_p1e5", &["--cojo-slct", "--cojo-p", "1e-5"], [
+        ("jma.cojo", include_bytes!("../tests/expected/slct_p1e5.jma.cojo")),
+        ("badsnps", include_bytes!("../tests/expected/slct_p1e5.badsnps")),
+        ("freq.badsnps", include_bytes!("../tests/expected/slct_p1e5.freq.badsnps")),
+    ]),
+    ("slct_p1e3", &["--cojo-slct", "--cojo-p", "1e-3"], [
+        ("jma.cojo", include_bytes!("../tests/expected/slct_p1e3.jma.cojo")),
+        ("badsnps", include_bytes!("../tests/expected/slct_p1e3.badsnps")),
+        ("freq.badsnps", include_bytes!("../tests/expected/slct_p1e3.freq.badsnps")),
+    ]),
+];
+
+/// Two output files that are not the same bytes: are they the same table with numbers that
+/// agree to the last printed digit? (GCTA prints 6 significant digits; its p-values use the
+/// system's exp(), whose last bit differs between operating systems.)
+pub fn same_to_last_digit(a: &[u8], b: &[u8]) -> bool {
+    let (a, b) = (String::from_utf8_lossy(a), String::from_utf8_lossy(b));
+    let (ta, tb): (Vec<&str>, Vec<&str>) = (a.split_whitespace().collect(), b.split_whitespace().collect());
+    ta.len() == tb.len() && a.lines().count() == b.lines().count()
+        && ta.iter().zip(&tb).all(|(x, y)| x == y || match (x.parse::<f64>(), y.parse::<f64>()) {
+            (Ok(u), Ok(v)) => (u - v).abs() <= 2e-5 * u.abs().max(v.abs()),
+            _ => false,
+        })
+}
+
+/// Runs the bundled cases with --exact. Returns (files that are not GCTA's, files that are
+/// GCTA's only to the last printed digit).
+fn selftest_cases() -> (Vec<String>, Vec<String>) {
+    let dir = std::env::temp_dir().join(format!("cojo_fast_selftest_{}", std::process::id()));
+    let (mut bad, mut close) = (Vec::new(), Vec::new());
+    let ok = std::fs::create_dir_all(&dir).is_ok() && SELF_PANEL.iter().all(|(name, bytes)| std::fs::write(dir.join(name), bytes).is_ok());
+    if !ok {
+        return (vec![format!("cannot write to {}", dir.display())], close);
+    }
+    let path = |name: &str| dir.join(name).to_string_lossy().to_string();
+    for (name, options, files) in SELF_CASES {
+        let mut args: Vec<String> = vec!["--bfile".into(), path("panel"), "--cojo-file".into(), path("gwas.ma"), "--out".into(), path(name), "--exact".into(), "--quiet".into()];
+        args.extend(options.iter().map(|s| s.to_string()));
+        let run = cli::parse(&args).and_then(|p| run::run_single(&p.opts, &mut run::Log { lines: Vec::new(), quiet: true }).map(|_| ()));
+        if let Err(e) = run {
+            bad.push(format!("{name}: {e}"));
+            continue;
+        }
+        for (ext, want) in files {
+            let got = std::fs::read(dir.join(format!("{name}.{ext}"))).unwrap_or_default();
+            if got == want {
+                continue;
+            }
+            if same_to_last_digit(&got, want) { close.push(format!("{name}.{ext}")) } else { bad.push(format!("{name}.{ext}")) }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    (bad, close)
+}
+
+/// Check this build on this machine: the arithmetic kernels against the portable code, and
+/// three bundled runs against the stored output of GCTA 1.95.4.
 fn selftest() -> i32 {
     let mut s = 0x9E3779B97F4A7C15u64;
     let mut rnd = move || {
@@ -141,11 +213,20 @@ fn selftest() -> i32 {
         bad += 1;
     }
     println!("{}", version_banner());
-    if bad == 0 {
+    let (wrong, close) = selftest_cases();
+    let n_files = SELF_CASES.len() * 3;
+    if wrong.is_empty() && close.is_empty() {
+        println!("bundled runs against stock GCTA 1.95.4 ({} runs, {} output files): byte for byte.", SELF_CASES.len(), n_files);
+    } else if wrong.is_empty() {
+        println!("bundled runs against stock GCTA 1.95.4 ({} runs, {} output files): {} byte for byte, {} equal to the last printed digit (another maths library than the reference's): {}", SELF_CASES.len(), n_files, n_files - close.len(), close.len(), close.join(", "));
+    } else {
+        println!("bundled runs against stock GCTA 1.95.4: DIFFERENT: {}", wrong.join(", "));
+    }
+    if bad == 0 && wrong.is_empty() {
         println!("selftest passed: {} kernel results identical between the portable and the {} code path.", n_checks, kernels::code_path());
         0
     } else {
-        println!("selftest FAILED: {} of {} checks differ.", bad, n_checks);
+        println!("selftest FAILED: {} of {} kernel checks differ, {} bundled files differ.", bad, n_checks, wrong.len());
         1
     }
 }

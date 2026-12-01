@@ -1,17 +1,24 @@
+# Build and test on Linux x86-64, the reference platform, on every pull request and on main.
+# The other platforms cost more minutes (macOS counts ten times, Windows twice) and run only
+# on a release tag or by hand: see native.yml.
 name: ci
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Build
-        run: cargo build --release --locked
+      - uses: Swatinem/rust-cache@v2
+      - name: Build, bundled tests against the stored results of stock GCTA 1.95.4
+        run: cargo test --release --locked -- --nocapture
       - name: Self-test
         run: target/release/cojo_fast selftest
-      - name: Bundled cases against the stored results of stock GCTA 1.95.4
-        run: cargo test --release --locked -- --nocapture
   secret-scan:
     runs-on: ubuntu-latest
     steps:

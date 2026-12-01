@@ -1,0 +1,83 @@
+# Native builds for the platforms other than Linux x86-64: macOS on Apple silicon and on Intel,
+# Windows x86-64, Linux arm64. Each is built, runs the bundled tests and selftest on a machine
+# of its kind, and is kept as an artifact; called from release.yml it is attached to the release.
+# Runs on a release tag or by hand (Actions > native > Run workflow), not on every push:
+# a macOS minute counts ten times and a Windows minute twice.
+name: native
+on:
+  push:
+    branches: [port-skill]   # TEMPORARY, for the first test of this workflow
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      upload:
+        description: attach the binaries to the release of this tag
+        type: boolean
+        default: false
+env:
+  TOOL: cojo_fast
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apple silicon, build and test
+        run: |
+          cargo test --release --locked -- --nocapture
+          target/release/$TOOL selftest
+          mkdir dist && cp target/release/$TOOL dist/$TOOL-aarch64-macos
+      - name: Intel, build here and test under Rosetta
+        run: |
+          rustup target add x86_64-apple-darwin
+          softwareupdate --install-rosetta --agree-to-license || true
+          cargo test --release --locked --target x86_64-apple-darwin -- --nocapture
+          target/x86_64-apple-darwin/release/$TOOL selftest
+          cp target/x86_64-apple-darwin/release/$TOOL dist/$TOOL-x86_64-macos
+      - uses: actions/upload-artifact@v4
+        with: { name: macos, path: dist }
+      - name: Attach to the release
+        if: inputs.upload
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cd dist && for f in $TOOL-*; do shasum -a 256 $f > $f.sha256; done
+          gh release upload "$GITHUB_REF_NAME" $TOOL-* --clobber
+  windows:
+    runs-on: windows-latest
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test
+        run: |
+          cargo test --release --locked -- --nocapture
+          target/release/$TOOL.exe selftest
+          mkdir dist && cp target/release/$TOOL.exe dist/$TOOL-x86_64-windows.exe
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: dist }
+      - name: Attach to the release
+        if: inputs.upload
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cd dist && sha256sum $TOOL-x86_64-windows.exe > $TOOL-x86_64-windows.exe.sha256
+          gh release upload "$GITHUB_REF_NAME" $TOOL-* --clobber
+  linux-arm64:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bundled tests
+        run: cargo test --release --locked -- --nocapture
+      - name: Build in manylinux2014 (glibc 2.17) and self-test
+        run: |
+          docker run --rm -v "$PWD":/src -w /src -e CARGO_TARGET_DIR=/src/target-manylinux quay.io/pypa/manylinux2014_aarch64 bash -euc '
+            curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+            . "$HOME/.cargo/env"
+            cargo build --release --locked'
+          mkdir dist && cp target-manylinux/release/$TOOL dist/$TOOL-aarch64-linux
+          dist/$TOOL-aarch64-linux selftest
+      - uses: actions/upload-artifact@v4
+        with: { name: linux-arm64, path: dist }
+      - name: Attach to the release
+        if: inputs.upload
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cd dist && sha256sum $TOOL-aarch64-linux > $TOOL-aarch64-linux.sha256
+          gh release upload "$GITHUB_REF_NAME" $TOOL-* --clobber
