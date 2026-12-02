@@ -223,6 +223,10 @@ cargo test --release      # about three minutes
   checks its SHA-256): the executable's archive bundles Intel MKL and the GNU Scientific
   Library, whose licences put conditions on passing the files on, so the image is not put
   into a release unless the maintainers decide so.
+* Benchmark results are kept in `docs/results/bench/`: the timings of every run and, as
+  `usage_*.tsv.gz`, CPU time and memory sampled during each run (`benchmark.py --usage`).
+  A new benchmark run replaces them together with `docs/BENCHMARKS.md` and the charts;
+  remove the host name column's content before committing.
 * Benchmarks: `validation/benchmark.py` times stock GCTA and cojo_fast on a job list;
   `validation/bench/` holds the job lists and the scripts that turn the timings into
   `docs/BENCHMARKS.md` and the charts.
