@@ -1,6 +1,6 @@
 [package]
 name = "cojo_fast"
-version = "1.0.0"
+version = "2.0.0"
 edition = "2021"
 description = "Conditional and joint analysis of GWAS summary statistics (GCTA-COJO), giving the numbers GCTA gives, much faster"
 license = "GPL-3.0-or-later"
