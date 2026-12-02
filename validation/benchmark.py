@@ -10,6 +10,13 @@ with the per-chromosome panel's variant names, which are the same). Every job is
 once and then run with every tool, `--repeat` times, through /usr/bin/time. RESULT.tsv gets
 one row per run: wall, user and system time, peak memory, exit status, and the MD5 of the
 .jma.cojo file so that the runs can be seen to agree.
+
+With --usage FILE every run is also sampled while it runs, every --usage-interval seconds
+(0.5 by default): one row per sample with the seconds since the start, the CPU seconds used
+so far (user plus system), the memory in use (resident set, MB) and the number of threads,
+read from /proc. The last row of a run (`sample` = end) repeats the totals of /usr/bin/time:
+wall time, CPU time and peak memory. These rows are what a carbon calculator such as Green
+Algorithms asks for (run time, cores in use, memory), run by run. Linux only.
 """
 import argparse
 import hashlib
@@ -24,6 +31,24 @@ import make_ma  # noqa: E402
 import run_jobs  # noqa: E402
 
 
+TICK = os.sysconf("SC_CLK_TCK")
+PAGE = os.sysconf("SC_PAGE_SIZE")
+
+
+def sample(time_pid):
+    """CPU seconds, resident memory (MB) and threads of the program that /usr/bin/time runs."""
+    try:
+        with open(f"/proc/{time_pid}/task/{time_pid}/children") as f:
+            kids = f.read().split()
+        if not kids:
+            return None
+        with open(f"/proc/{kids[0]}/stat") as f:
+            v = f.read().rsplit(")", 1)[1].split()      # the fields after the program's name
+        return (f"{(int(v[11]) + int(v[12])) / TICK:.2f}", f"{int(v[21]) * PAGE / 1048576:.0f}", v[17])
+    except (OSError, IndexError, ValueError):
+        return None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--jobs", required=True)
@@ -34,6 +59,8 @@ def main():
     ap.add_argument("--repeat", type=int, default=1)
     ap.add_argument("--timeout", type=float, default=36000)
     ap.add_argument("--tabix", default="tabix")
+    ap.add_argument("--usage", default=None, help="file for the samples of CPU time and memory during each run")
+    ap.add_argument("--usage-interval", type=float, default=0.5)
     a = ap.parse_args()
     make_ma.TABIX = a.tabix
     os.makedirs(a.tmp, exist_ok=True)
@@ -54,6 +81,9 @@ def main():
     else:
         with open(a.out, "w") as f:
             f.write("job_id\ttool\trepeat\thost\tma_rows\tma_matched\twall_s\tuser_s\tsys_s\tmax_rss_mb\texit\tn_selected\tjma_md5\n")
+    if a.usage and not os.path.exists(a.usage):
+        with open(a.usage, "w") as f:
+            f.write("job_id\ttool\trepeat\tsample\tseconds\tcpu_s\trss_mb\tthreads\n")
     host = os.uname().nodename
     env = dict(os.environ)
     env.pop("OMP_NUM_THREADS", None)
@@ -73,11 +103,21 @@ def main():
                 run_jobs.set_aside(os.path.join(a.tmp, "run." + e))
             cmd = ["/usr/bin/time", "-f", "%e %U %S %M", "-o", "time.txt", binary, "--bfile", bfile, "--cojo-file", "run.ma", "--out", "run"] + shlex.split(opts) + shlex.split(extra)
             t0 = time.time()
-            try:
-                p = subprocess.run(cmd, cwd=a.tmp, env=env, capture_output=True, timeout=a.timeout)
-                code = p.returncode
-            except subprocess.TimeoutExpired:
-                code = "timeout"
+            samples = []
+            p = subprocess.Popen(cmd, cwd=a.tmp, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            code = None
+            while code is None:
+                try:
+                    code = p.wait(timeout=a.usage_interval if a.usage else a.timeout)
+                except subprocess.TimeoutExpired:
+                    if time.time() - t0 > a.timeout:
+                        p.kill()
+                        p.wait()
+                        code = "timeout"
+                    elif a.usage:
+                        s = sample(p.pid)
+                        if s:
+                            samples.append((f"{time.time() - t0:.2f}",) + s)
             wall = time.time() - t0
             user = sys_t = rss = "-"
             try:
@@ -91,6 +131,12 @@ def main():
             if code == 0 and os.path.exists(jma):
                 d = open(jma, "rb").read()
                 n_sel, md5 = d.count(b"\n") - 1, hashlib.md5(d).hexdigest()
+            if a.usage:
+                end_cpu = f"{float(user) + float(sys_t):.2f}" if user != "-" else "-"
+                with open(a.usage, "a") as f:
+                    for i, v in enumerate(samples):
+                        f.write("\t".join((job["job_id"], name, str(rep), str(i)) + v) + "\n")
+                    f.write("\t".join((job["job_id"], name, str(rep), "end", f"{wall:.2f}", end_cpu, rss, "-")) + "\n")
             with open(a.out, "a") as f:
                 f.write("\t".join(str(x) for x in (job["job_id"], name, rep, host, len(rows), n_match, f"{wall:.3f}", user, sys_t, rss, code, n_sel, md5)) + "\n")
     print("BENCHMARK_DONE")

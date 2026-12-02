@@ -23,7 +23,7 @@ thousands of loci or genes, and for the loci with hundreds of signals that take 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/speedup-dark.svg">
-  <img alt="CPU time of GCTA 1.95.4 against cojo_fast: 300 GWAS loci 88 minutes against 81 seconds, the same loci in one batch call 59 seconds, twelve hard cases 13 minutes against 20 seconds" src="docs/img/speedup-light.svg" width="760">
+  <img alt="CPU time of GCTA 1.95.4 against cojo_fast: 300 GWAS loci 89 minutes against 82 seconds, the same loci in one batch call 59 seconds, twelve hard cases 13 minutes against 20 seconds" src="docs/img/speedup-light.svg" width="760">
 </picture>
 
 <sub>Every pair of bars is GCTA-COJO against cojo_fast in CPU time (user plus system), one thread each, on the same machine and input. <b>One run per locus</b>: 300 loci of four GWAS with the 1000 Genomes panel of 633 Europeans, the same command for both. <b>All loci in one batch call</b>: the same 300 loci given to <code>cojo_fast batch</code>, which reads the summary statistics itself. <b>Hard cases</b>: the MHC, APOE, LPA and APOA5 with two panels, twelve runs. Wall time and memory are in <a href="docs/BENCHMARKS.md">docs/BENCHMARKS.md</a>.</sub>
@@ -71,7 +71,7 @@ results exactly, errors included, for reproducing an existing analysis.
 |---|---:|---:|
 | All output files, 67 option sets, two reference panels, eQTL regions and GWAS loci | 4,600 runs | **0** \* |
 | Panels with unusual content (missing calls, duplicates, no variance, ...) | 396 runs | **0** \* |
-| Every selection step at 17 digits, against a program built from GCTA's source | 3,781 runs | **0** |
+| Every selection step at 17 digits, against a program built from GCTA's source | 4,348 runs | **0** |
 | Batch mode, the code path without AVX2, and no search shortcuts | 12,894 runs | **0** |
 | The 145 bundled cases, on each of the four platforms | 145 runs | **0** |
 
@@ -157,12 +157,12 @@ All times are CPU seconds on one thread; wall time, memory and every single run 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/bench_regions_time-dark.svg">
-  <img alt="CPU time against the number of loci, 1 to 300: GCTA 2 seconds to 5,302 seconds, cojo_fast 0.05 to 81 seconds, cojo_fast batch 59 seconds for 300" src="docs/img/bench_regions_time-light.svg" width="760">
+  <img alt="CPU time against the number of loci, 1 to 300: GCTA 2 seconds to 5,314 seconds, cojo_fast 0.06 to 82 seconds, cojo_fast batch 59 seconds for 300" src="docs/img/bench_regions_time-light.svg" width="760">
 </picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/bench_window_time-dark.svg">
-  <img alt="CPU time of one run against the number of variants in the region, 577 to 37,043: GCTA 7 to 551 seconds, cojo_fast 0.14 to 15 seconds" src="docs/img/bench_window_time-light.svg" width="760">
+  <img alt="CPU time of one run against the number of variants in the region, 577 to 37,043: GCTA 7 to 551 seconds, cojo_fast 0.14 to 16 seconds" src="docs/img/bench_window_time-light.svg" width="760">
 </picture>
 
 <picture>
@@ -172,7 +172,7 @@ All times are CPU seconds on one thread; wall time, memory and every single run 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/bench_panel_time-dark.svg">
-  <img alt="CPU time of one locus against the number of people in the panel, 633 to 12,808: GCTA 1.3 to 26 seconds, cojo_fast 0.04 to 0.13 seconds" src="docs/img/bench_panel_time-light.svg" width="760">
+  <img alt="CPU time of one locus against the number of people in the panel, 633 to 12,808: GCTA 1.3 to 26 seconds, cojo_fast 0.05 to 0.13 seconds" src="docs/img/bench_panel_time-light.svg" width="760">
 </picture>
 
 <picture>
@@ -182,14 +182,14 @@ All times are CPU seconds on one thread; wall time, memory and every single run 
 
 | Hard case (1000 Genomes, 3,202 people) | SNPs selected | GCTA CPU s | cojo_fast CPU s | GCTA GB | cojo_fast GB |
 |---|---:|---:|---:|---:|---:|
-| MHC, 9 Mb, LDL cholesterol | 37 | 158 | 3.1 | 1.83 | 0.22 |
-| MHC, 9 Mb, triglycerides | 29 | 131 | 2.6 | 1.83 | 0.21 |
+| MHC, 9 Mb, LDL cholesterol | 37 | 159 | 3.1 | 1.83 | 0.22 |
+| MHC, 9 Mb, triglycerides | 29 | 133 | 2.6 | 1.83 | 0.21 |
 | APOE, 2 Mb, LDL cholesterol | 75 | 68 | 1.6 | 0.69 | 0.05 |
 | LPA, 2 Mb, coronary artery disease | 27 | 38 | 0.5 | 1.83 | 0.09 |
-| 9p21, 10 Mb, coronary artery disease, 633 people, 300 SNPs selected | 300 | 2,382 | 17.4 | 1.18 | 0.30 |
-| Chromosome 6, LDL cholesterol, 633 people, 700,000 variants | 127 | 1,512 | 17.0 | 1.43 | 1.00 |
+| 9p21, 10 Mb, coronary artery disease, 633 people, 300 SNPs selected | 300 | 2,386 | 17.3 | 1.18 | 0.30 |
+| Chromosome 6, LDL cholesterol, 633 people, 700,000 variants | 127 | 1,515 | 17.0 | 1.43 | 1.00 |
 
-The gain is 11 to 199 times in every run that was timed, and it grows with the number of
+The gain is 11 to 197 times in every run that was timed, and it grows with the number of
 people in the panel and with the number of signals. In absolute terms it is worth having
 from a few hundred loci on, or for a single locus with a hundred or more signals. One small
 locus takes GCTA 2 to 10 seconds; for a handful of those, GCTA is fine.

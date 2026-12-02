@@ -25,7 +25,7 @@ The other ways through cojo_fast, each compared with the same GCTA results:
 | `cojo_fast batch`, on the runs it can read from the tables itself | 3,694 | **0** |
 | No search shortcuts (`COJO_FAST_EXHAUSTIVE=1`) | 4,600 | **0** |
 | The code path without AVX2 (`COJO_FAST_PORTABLE=1`) | 4,600 | **0** |
-| Every selection step and its p-value at 17 digits, against a program built from GCTA's source | 3,781 | **0** |
+| Every selection step and its p-value at 17 digits, against a program built from GCTA's source | 4,348 | **0** |
 | The 145 bundled cases (`cargo test`), on Linux x86-64, Linux arm64, macOS arm64 and Windows x86-64 | 145 each | **0** |
 
 ## What is compared
@@ -108,14 +108,15 @@ each step of the selection (SNP entered, SNP dropped by the collinearity test, S
 with its p-value at 17 digits) is reported. It is what cojo_fast is compared with beyond the
 sixth digit.
 
-It was run with 17 digits on the 4,000 jobs of the panel of 633 Europeans, and so was
+It was run with 17 digits on all 4,600 jobs of the two panels, and so was
 `cojo_fast --exact --precision 17`. The reference program does not have six of the 67 option
 sets (`--autosome`, `--exclude-snp`, and `--extract-region-snp`, `--exclude-region-snp`,
-`--extract-region-bp`, `--exclude-region-bp`); it stops on those 219 jobs, and they are
-left out. In the other 3,781 runs every file is the same at 17 digits: 3,638 runs in full,
-and 143 with the exception of the three columns of `.cma.cojo` that GCTA's code leaves
-undefined (point 1 under "What is compared"). The report of the selection steps is the
-same in all of them; 1,169 runs have steps after the first SNP to report.
+`--extract-region-bp`, `--exclude-region-bp`); it stops on those 252 jobs, and they are
+left out. In the other 4,348 runs (3,781 with the panel of 633 Europeans, 567 with the
+panel of 3,202 people) every file is the same at 17 digits: 4,188 runs in full, and 160
+with the exception of the three columns of `.cma.cojo` that GCTA's code leaves undefined
+(point 1 under "What is compared"). The report of the selection steps is the same in all
+of them; 1,407 runs have steps after the first SNP to report.
 
 ## Inputs
 

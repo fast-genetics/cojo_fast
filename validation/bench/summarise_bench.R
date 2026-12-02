@@ -51,3 +51,19 @@ if (!is.null(w)) { both <- w[!is.na(w$cpu_s.stock) & !is.na(w$cpu_s.cojo_fast), 
     cat(sprintf("* Runs finished by both programs: %d. CPU time: GCTA %s s, cojo_fast %s s, %s times less. Wall time: %s s and %s s.\n", nrow(both), f(sum(both$cpu_s.stock), 6), f(sum(both$cpu_s.cojo_fast), 6), f(sum(both$cpu_s.stock) / sum(both$cpu_s.cojo_fast)), f(sum(both$wall_s.stock), 6), f(sum(both$wall_s.cojo_fast), 6)))
     cat(sprintf("* Same `.jma.cojo` in exact mode: %d of %d.\n", sum(both$jma_md5.stock == both$jma_md5.cojo_fast), nrow(both)))
     nf <- w[w$exit.stock != "0", ]; cat(sprintf("* Runs GCTA did not finish: %d%s.\n\n", nrow(nf), if (nrow(nf)) paste0(" (", paste(nf$job_id, collapse = ", "), ")") else "")) }
+
+# use over the course of the runs: the samples of benchmark.py --usage (usage_<part>.tsv or .tsv.gz)
+use <- do.call(rbind, lapply(c(names(parts), "regions", "batch"), function(p) {
+    f1 <- file.path(res, paste0("usage_", p, ".tsv")); if (!file.exists(f1)) f1 <- paste0(f1, ".gz"); if (!file.exists(f1)) return(NULL)
+    d <- read.delim(f1, quote = "", stringsAsFactors = FALSE); d$part <- p; d }))
+if (!is.null(use)) {
+    for (k in c("seconds", "cpu_s", "rss_mb")) use[[k]] <- suppressWarnings(as.numeric(use[[k]]))
+    end <- use[use$sample == "end", ]; mid <- use[use$sample != "end", ]
+    name <- c(stock = "GCTA", cojo_fast = "cojo_fast --exact", cojo_fast_default = "cojo_fast", cojo_fast_batch = "cojo_fast batch")
+    rows <- lapply(names(name), function(t) { e <- end[end$tool == t, ]; m <- mid[mid$tool == t, ]; if (!nrow(e)) return(NULL)
+        data.frame(program = name[[t]], runs = f(nrow(e), 6), `wall time, hours` = sprintf("%.3f", sum(e$seconds) / 3600), `CPU time, hours` = sprintf("%.3f", sum(e$cpu_s, na.rm = TRUE) / 3600),
+                   `cores in use (CPU / wall)` = sprintf("%.2f", sum(e$cpu_s, na.rm = TRUE) / sum(e$seconds)), `memory in use, mean over the run time, GB` = if (nrow(m)) sprintf("%.2f", mean(m$rss_mb) / 1024) else "-",
+                   `largest peak, GB` = sprintf("%.2f", max(e$rss_mb, na.rm = TRUE) / 1024), samples = f(nrow(m), 6), check.names = FALSE) })
+    cat("## Use of the machine over the course of the runs\n\n")
+    cat("Every run of this page, repeats included, was sampled every half second while it ran: seconds since the start, CPU seconds used so far, memory in use and threads (`docs/results/bench/usage_*.tsv.gz`, one row per sample, and a last row per run with the totals of `/usr/bin/time`). The table adds them up per program. Run time, cores in use and memory are what a carbon calculator such as Green Algorithms asks for. A run shorter than half a second has no sample, only its totals, so the mean memory of cojo_fast rests on its longer runs.\n\n")
+    md(do.call(rbind, rows)) }
