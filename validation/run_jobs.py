@@ -27,8 +27,11 @@ output file) and <out>/<tool>.<chunk>.small.txt (the .jma.cojo and .ldr.cojo fil
 selection trace as text). A rerun skips the jobs that are already in the result file.
 """
 import argparse
+import glob
+import gzip
 import hashlib
 import os
+import pickle
 import random
 import shlex
 import subprocess
@@ -276,6 +279,35 @@ def set_aside(path):
         os.replace(path, path + ".prev")
 
 
+def read_region(cache_dir, variants, table, fmt, chrom, start, end, gene):
+    """The rows of a region as make_ma reads them, the number matched to the panel and the names
+    of the panel's variants in the region. Reading the tables is the slow part of a job when
+    they are on a network share, and the option sets and tools of one region all need the same
+    rows, so the result is kept in cache_dir (one compressed file per region and panel)."""
+    path = None
+    if cache_dir:
+        key = "\t".join(str(x) for x in (os.path.basename(variants), os.path.basename(table), fmt, chrom, start, end, gene))
+        path = os.path.join(cache_dir, hashlib.md5(key.encode()).hexdigest() + ".pkl.gz")
+        try:
+            with gzip.open(path, "rb") as f:
+                saved = pickle.load(f)
+            if saved[0] == key:
+                return saved[1], saved[2], saved[3]
+        except (OSError, EOFError, pickle.UnpicklingError):
+            pass
+    rows, n_match = make_ma.ma_rows(variants, table, fmt, chrom, start, end, gene)
+    in_panel = set(make_ma.panel_ids(variants, chrom, start, end).values())
+    if path:
+        tmp = f"{path}.{os.getpid()}.tmp"
+        try:
+            with gzip.open(tmp, "wb", compresslevel=1) as f:
+                pickle.dump((key, rows, n_match, in_panel), f, protocol=4)
+            os.replace(tmp, path)
+        except OSError:
+            pass
+    return rows, n_match, in_panel
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--jobs", required=True)
@@ -291,20 +323,34 @@ def main():
     ap.add_argument("--keep", default=None, help="copy the input and every output of each job to this directory")
     ap.add_argument("--extra", default="", help="options added to every run, e.g. '--precision 17'")
     ap.add_argument("--tabix", default="tabix")
+    ap.add_argument("--prep-cache", default=None, help="directory that keeps what was read from the tables per region, so that the jobs and tools on one region read it once (default: prep_cache beside --out; 'none' turns it off)")
+    ap.add_argument("--suffix", default="", help="added to the name of the result file, so that a second worker on the same chunk writes its own file")
+    ap.add_argument("--reverse", action="store_true", help="take the jobs from the end of the list (a second worker on the same chunk)")
     a = ap.parse_args()
     make_ma.TABIX = a.tabix
     t_start = time.time()
     os.makedirs(a.out, exist_ok=True)
     os.makedirs(a.tmp, exist_ok=True)
-    res_path = os.path.join(a.out, f"{a.tool}.{a.chunk:04d}.tsv")
-    small_path = os.path.join(a.out, f"{a.tool}.{a.chunk:04d}.small.txt")
-    cols = ["job_id", "status", "exit", "seconds", "prep_seconds", "host", "ma_md5", "ma_rows", "ma_matched", "n_selected"] + [e.replace(".", "_") + "_md5" for e in EXTS] + ["cma_head_md5", "trace_md5", "message"]
-    done = set()
-    if os.path.exists(res_path):
-        with open(res_path) as f:
-            for line in f:
-                done.add(line.split("\t", 1)[0])
-    else:
+    res_path = os.path.join(a.out, f"{a.tool}.{a.chunk:04d}{a.suffix}.tsv")
+    small_path = os.path.join(a.out, f"{a.tool}.{a.chunk:04d}{a.suffix}.small.txt")
+    cols = ["job_id", "status", "exit", "seconds", "cpu_seconds", "prep_seconds", "host", "ma_md5", "ma_rows", "ma_matched", "n_selected"] + [e.replace(".", "_") + "_md5" for e in EXTS] + ["cma_head_md5", "trace_md5", "message"]
+    # Jobs that are done: those in any result file of this tool in the output directory, read
+    # again before every job, so that several workers can share a job list (each writes its
+    # own file; see --suffix and --reverse).
+    seen = {}
+
+    def done_jobs():
+        for path in glob.glob(os.path.join(a.out, f"{a.tool}.[0-9]*.tsv")):
+            try:
+                size = os.path.getsize(path)
+                if seen.get(path, (None,))[0] != size:
+                    with open(path) as f:
+                        seen[path] = (size, {line.split("\t", 1)[0] for line in f})
+            except OSError:
+                pass
+        return set().union(*[v[1] for v in seen.values()]) if seen else set()
+
+    if not os.path.exists(res_path):
         with open(res_path, "w") as f:
             f.write("\t".join(cols) + "\n")
     with open(a.jobs) as f:
@@ -314,8 +360,14 @@ def main():
     env = dict(os.environ)
     env["COJO_ORACLE_TRACE"] = "1"
     env.pop("OMP_NUM_THREADS", None)
-    for i, job in enumerate(jobs):
-        if i % a.nchunks != a.chunk or job["job_id"] in done:
+    order = [(i, job) for i, job in enumerate(jobs) if i % a.nchunks == a.chunk]
+    if a.reverse:
+        order.reverse()
+    cache_dir = None if a.prep_cache == "none" else (a.prep_cache or os.path.join(os.path.dirname(os.path.abspath(a.out)), "prep_cache"))
+    if cache_dir:
+        os.makedirs(cache_dir, exist_ok=True)
+    for i, job in order:
+        if job["job_id"] in done_jobs():
             continue
         if time.time() - t_start > a.max_seconds:
             print("time budget used up; stopping before job", job["job_id"])
@@ -330,8 +382,7 @@ def main():
             else:
                 bfile = os.path.join(a.panels, f"{panel}_chr{chrom}")
                 variants = bfile + ".variants.tsv.gz"
-            rows, n_match = make_ma.ma_rows(variants, job["table"], job["fmt"], chrom, int(job["start"]), int(job["end"]), job["gene"] or None)
-            in_panel = set(make_ma.panel_ids(variants, chrom, int(job["start"]), int(job["end"])).values())
+            rows, n_match, in_panel = read_region(cache_dir, variants, job["table"], job["fmt"], chrom, int(job["start"]), int(job["end"]), job["gene"] or None)
             rng = random.Random(job["job_id"])
             lead = (strongest(rows, in_panel, 1, 0) or [""])[0]
             edge = job.get("edge", "")
@@ -365,6 +416,7 @@ def main():
             cmd = [a.bin, "--bfile", bfile, "--cojo-file", "run.ma", "--out", "run"] + shlex.split(opts) + shlex.split(a.extra)
             rec["prep_seconds"] = f"{time.time() - t0:.2f}"
             t1 = time.time()
+            c1 = os.times()
             try:
                 p = subprocess.run(cmd, cwd=a.tmp, env=env, capture_output=True, timeout=a.timeout)
                 rec["exit"] = p.returncode
@@ -373,6 +425,8 @@ def main():
             except subprocess.TimeoutExpired:
                 rec["status"], out_txt, err_txt = "timeout", "", ""
             rec["seconds"] = f"{time.time() - t1:.3f}"
+            c2 = os.times()  # CPU time of the run: user plus system time of the child process
+            rec["cpu_seconds"] = f"{c2.children_user - c1.children_user + c2.children_system - c1.children_system:.3f}"
             msg = [l for l in (out_txt + "\n" + err_txt).splitlines() if l.startswith("Error")]
             if msg:
                 rec["message"] = msg[0][:300].replace("\t", " ")

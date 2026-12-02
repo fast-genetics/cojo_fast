@@ -6,10 +6,10 @@
   make_jobs.py chrom <prepared GWAS dir> <out prefix>
   make_jobs.py samples <panel dir> <panel name>
 
-gtex:  for each of the 49 GTEx tissues, genes for which the eQTL Catalogue reports a credible
+gtex:  for each GTEx tissue of datasets.txt, genes for which the eQTL Catalogue reports a credible
        set, on chromosomes 1-22, at the published cis window (TSS +- 1 Mb) or a narrower
-       window around the lead variant. Writes <out>.<panel>.tsv for the panels kg38_eur,
-       kg38_all and interval (fewer genes for the larger panels).
+       window around the lead variant. Writes <out>.<panel>.tsv for the panels kg38_eur
+       and kg38_all (fewer genes for the larger panel).
 gwas:  one window per genome-wide significant locus of each prepared GWAS (|z| > 5.4513,
        leads at least 500 kb apart, chosen on |z| because p-values below 1e-308 are stored
        as 0), plus windows without a significant variant.
@@ -25,7 +25,7 @@ import os
 import random
 import sys
 
-PANELS = ["kg38_eur", "kg38_all", "interval"]
+PANELS = ["kg38_eur", "kg38_all"]
 HEADER = "job_id\tpanel\tchr\tstart\tend\ttable\tfmt\tgene\topts\tedge"
 
 # name -> options. {P} is replaced by the p-value threshold of the job class.
@@ -109,7 +109,7 @@ EDGE_NAMES = [
 # Option sets that select hundreds of SNPs take stock GCTA from ten minutes to hours per run;
 # they are drawn less often, and less often still on the larger panels.
 RARE = {"slct_p5e3": 0.15, "slct_p05": 0.1, "top10": 0.5}
-RARE_PANEL = {"kg38_eur": 1.0, "kg38_all": 0.3, "interval": 0.1}
+RARE_PANEL = {"kg38_eur": 1.0, "kg38_all": 0.3}
 
 
 def draw_extra(rng, k, panel):
@@ -147,7 +147,7 @@ def jobs_for_region(rng, base, panel, chrom, start, end, table, fmt, gene, p, n_
 def cmd_gtex(d, per_tissue, out, seed):
     rng = random.Random(seed)
     datasets = [l.split() for l in open(os.path.join(d, "datasets.txt"))]
-    share = {"kg38_eur": 1.0, "kg38_all": 0.6, "interval": 0.25}
+    share = {"kg38_eur": 1.0, "kg38_all": 0.6}
     lines = {p: [] for p in PANELS}
     for qtd, tissue in datasets:
         genes = {}
@@ -239,7 +239,7 @@ def cmd_gwas(d, out, seed):
         for c, s, e, kind in regions:
             base = f"gwas|{gid}|{kind}|{c}:{s}-{e}"
             for panel in PANELS:
-                n_extra = {"kg38_eur": 2, "kg38_all": 1, "interval": 1}[panel]
+                n_extra = {"kg38_eur": 2, "kg38_all": 1}[panel]
                 lines[panel] += jobs_for_region(rng, f"{base}|{panel}", panel, c, s, e, table, "gwas", "", "5e-8", 1, n_extra, 0.1)
     for panel in PANELS:
         with open(f"{out}.{panel}.tsv", "w") as f:

@@ -1,10 +1,8 @@
-# Apptainer / Singularity image of cojo_fast, built from source. From the repository root:
+# Apptainer / Singularity image of cojo_fast, built from source. From a clean checkout of a tag:
 #   apptainer build cojo_fast.sif container/cojo_fast.def
 #   apptainer run cojo_fast.sif --help
-# To check the image against the stored results of stock GCTA (130 cases):
+# To check the image against the stored results of stock GCTA (145 cases):
 #   python3 tests/check_binary.py apptainer run --bind "$PWD" cojo_fast.sif
-# Built and checked this way with Apptainer 1.5.5 in November 2026 (28 MB; all 130 cases agree,
-# on Debian's glibc 2.36, where the binaries of the validation ran on glibc 2.28).
 Bootstrap: docker
 From: rust:1-bookworm
 Stage: build
@@ -14,6 +12,8 @@ Stage: build
     Cargo.lock /src/Cargo.lock
     rust-toolchain.toml /src/rust-toolchain.toml
     src /src/src
+    tests/data /src/tests/data
+    tests/expected /src/tests/expected
 
 %post
     cd /src && cargo build --release --locked

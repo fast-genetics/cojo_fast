@@ -10,7 +10,7 @@ use flate2::{Decompress, FlushDecompress};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::Read;
-use std::os::unix::fs::FileExt;
+use crate::pread::ReadAt;
 
 pub struct Tbi {
     col_seq: usize, col_beg: usize, meta: u8, zero_based: bool,

@@ -426,3 +426,35 @@ fn tied_zero_p_values_go_to_the_largest_chi_square() {
     let d = same_files(&dir, "default", "compat", &["jma.cojo"]);
     assert!(!d.is_empty(), "the selection is GCTA's although the choice among zeros differs");
 }
+
+#[test]
+fn each_correction_has_its_own_switch() {
+    // --exact is --gcta-compat; --cma-rows and --zero-p-ties set one correction each and win
+    // over --exact, so every mix of the two can be asked for by name.
+    let dir = scratch("switches");
+    let all = cases();
+    let huge = all.iter().find(|c| c.name == "ma_huge_z").expect("case ma_huge_z");
+    let mut failed = Vec::new();
+    let mut check = |c: &Case, a: (&str, &[&str]), b: (&str, &[&str])| {
+        run_plain(c, &dir, &format!("{}.{}", c.name, a.0), a.1, None);
+        run_plain(c, &dir, &format!("{}.{}", c.name, b.0), b.1, None);
+        let d = same_files(&dir, &format!("{}.{}", c.name, a.0), &format!("{}.{}", c.name, b.0), &EXTS);
+        if !d.is_empty() {
+            failed.push(format!("{}: {:?} against {:?}: {}", c.name, a.1, b.1, d.join(", ")));
+        }
+    };
+    for c in all.iter().take(40).chain(std::iter::once(huge)) {
+        check(c, ("exact", &["--exact"]), ("compat", &["--gcta-compat"]));
+        check(c, ("exact2", &["--exact"]), ("named", &["--zero-p-ties", "first", "--cma-rows", "shifted"]));
+        check(c, ("default", &[]), ("named_default", &["--zero-p-ties", "chisq", "--cma-rows", "aligned"]));
+        check(c, ("exact_cma", &["--exact", "--cma-rows", "aligned"]), ("old_cma", &["--gcta-compat", "--cojo-fix-cma"]));
+        check(c, ("exact_ties", &["--exact", "--zero-p-ties", "chisq"]), ("ties_only", &["--cma-rows", "shifted"]));
+    }
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+    // the two switches are independent: with ties by chi-square the selection of ma_huge_z is
+    // the default's, whatever the .cma.cojo rows
+    let d = same_files(&dir, "ma_huge_z.exact_ties", "ma_huge_z.default", &["jma.cojo"]);
+    assert!(d.is_empty(), "--exact --zero-p-ties chisq does not select as the default does");
+    let d = same_files(&dir, "ma_huge_z.exact_cma", "ma_huge_z.exact", &["jma.cojo"]);
+    assert!(d.is_empty(), "--cma-rows changed the selection");
+}
