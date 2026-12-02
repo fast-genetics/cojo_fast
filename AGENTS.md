@@ -156,7 +156,7 @@ given list of SNPs" (`--cojo-joint` or `--cojo-cond` with SNPs in near-perfect L
 cargo test --release      # about three minutes
 ```
 
-* `tests/golden.rs` runs the bundled cases (`tests/data`, 130 runs listed in
+* `tests/golden.rs` runs the bundled cases (`tests/data`, 145 runs listed in
   `tests/expected/manifest.tsv`) with `--exact` and compares the MD5 of every output file with
   what stock GCTA 1.95.4 wrote. It needs no GCTA. Further tests: batch mode, threads, the
   code path without AVX2, the full search, and the switches of the two modes.
@@ -177,8 +177,8 @@ cargo test --release      # about three minutes
 | `src/panel.rs`, `src/pread.rs`, `src/tabix.rs` | PLINK filesets read as GCTA reads them; file reads at an offset; tabix-indexed tables |
 | `src/batch.rs` | `cojo_fast batch`: many runs on one panel |
 | `src/cli.rs`, `src/main.rs` | options and help texts; `selftest` |
-| `tests/make_golden.py`, `tests/make_test_data.py` | make the bundled cases (the first needs GCTA 1.95.4) |
-| `validation/` | job lists, the runner and the comparison against stock GCTA; `validation/bench/` the benchmarks; `validation/oracle/` a reference program built from GCTA's source |
+| `tests/make_golden.py`, `tests/make_test_data.py`, `tests/make_real_data.sh` | make the bundled cases: GCTA's stored results (needs GCTA 1.95.4), the synthetic data, and three real loci cut from public data |
+| `validation/` | `run_public.sh` (the whole public validation, part by part), job lists, the runner and the comparison against stock GCTA; `validation/bench/` the benchmarks; `validation/oracle/` a reference program built from GCTA's source |
 | `container/` | `Dockerfile` and `cojo_fast.def` (built from source), `original/` (GCTA 1.95.4) |
 | `docs/` | `VALIDATION.md`, `BENCHMARKS.md`, `GCTA_NOTES.md` (what was learned about GCTA), `DETAILS.md`, charts in `img/` |
 

@@ -7,3 +7,4 @@ tests/expected/last_run.*
 tests/data/gwas_table.tsv
 examples/out/
 /dist/
+__pycache__/

@@ -108,7 +108,7 @@ rows <- list()
 if (!is.null(r)) { both <- intersect(r$job_id[r$tool == "stock"], r$job_id[r$tool == "cojo_fast"]); tot <- function(tool) sum(r$cpu_s[r$tool == tool & r$job_id %in% both])
     rows <- c(rows, list(list(name = "One run per locus", what = sprintf("%d GWAS loci, the same command for both, CPU time", length(both)), stock = tot("stock"), fast = tot("cojo_fast"), stock_label = "GCTA 1.95.4", unit = "s")))
     if (file.exists(bt)) { b <- read.delim(bt, header = FALSE, col.names = c("n", "mode", "wall_s", "user_s", "sys_s", "kb")); b$cpu_s <- b$user_s + b$sys_s; b <- b[b$mode == "exact" & b$n == length(both), ]
-        if (nrow(b)) rows <- c(rows, list(list(name = "All loci in one batch call", what = sprintf("the same %d loci, cojo_fast batch on one thread", length(both)), stock = tot("stock"), fast = min(b$cpu_s), stock_label = "GCTA 1.95.4, one run per locus", unit = "s"))) } }
+        if (nrow(b)) rows <- c(rows, list(list(name = "All loci in one batch call", what = sprintf("the same %d loci; GCTA one run per locus, cojo_fast batch on one thread", length(both)), stock = tot("stock"), fast = min(b$cpu_s), stock_label = "GCTA 1.95.4", unit = "s"))) } }
 h <- read_part("hard")
 if (!is.null(h)) { both <- intersect(h$job_id[h$tool == "stock"], h$job_id[h$tool == "cojo_fast"])
     if (length(both)) rows <- c(rows, list(list(name = "Hard cases", what = sprintf("%d runs: the MHC, APOE, LPA, APOA5 on two panels, CPU time", length(both)), stock = sum(h$cpu_s[h$tool == "stock" & h$job_id %in% both]), fast = sum(h$cpu_s[h$tool == "cojo_fast" & h$job_id %in% both]), stock_label = "GCTA 1.95.4", unit = "s"))) }

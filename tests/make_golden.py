@@ -140,6 +140,13 @@ CASES = [
     ("panel_chr24_autosome", "panel_chr24", "gwas", "--cojo-slct --autosome"),
     ("panel_alleles", "panel_alleles", "gwas", "--cojo-slct"),
     ("panel_badchr", "panel_badchr", "gwas", "--cojo-slct"),
+] + [
+    # real, public data: three coronary artery disease loci with the 1000 Genomes panel of 633
+    # Europeans (tests/make_real_data.sh), a sample of the public validation
+    (f"kg_{k}_{n}", f"kg_{k}", f"kg_{k}", o.replace("{L}", f"kg_{k}_lead.txt"))
+    for k in ("9p21", "sort1", "ldlr")
+    for n, o in [("slct", "--cojo-slct"), ("slct_p1e5", "--cojo-slct --cojo-p 1e-5 --cojo-collinear 0.5"),
+                 ("top5", "--cojo-top-SNPs 5"), ("cond", "--cojo-cond {L}"), ("joint", "--cojo-joint --extract {L}")]
 ]
 
 # cases whose .cma.cojo holds memory garbage in GCTA (the last three columns): the test

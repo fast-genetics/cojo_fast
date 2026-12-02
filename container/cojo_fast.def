@@ -1,7 +1,7 @@
 # Apptainer / Singularity image of cojo_fast, built from source. From a clean checkout of a tag:
 #   apptainer build cojo_fast.sif container/cojo_fast.def
 #   apptainer run cojo_fast.sif --help
-# To check the image against the stored results of stock GCTA (130 cases):
+# To check the image against the stored results of stock GCTA (145 cases):
 #   python3 tests/check_binary.py apptainer run --bind "$PWD" cojo_fast.sif
 Bootstrap: docker
 From: rust:1-bookworm
