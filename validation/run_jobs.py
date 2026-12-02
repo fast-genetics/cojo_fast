@@ -353,6 +353,14 @@ def main():
     if not os.path.exists(res_path):
         with open(res_path, "w") as f:
             f.write("\t".join(cols) + "\n")
+    else:
+        # a file started by an older version of this script has other columns: rows of two
+        # layouts under one header cannot be compared, so stop instead of appending
+        with open(res_path) as f:
+            have = f.readline()
+        want = "\t".join(cols) + "\n"
+        if have != want:
+            sys.exit(f"{res_path} was written with other columns; give this worker another --suffix")
     with open(a.jobs) as f:
         head = f.readline().rstrip("\n").split("\t")
         jobs = [dict(zip(head, line.rstrip("\n").split("\t"))) for line in f]

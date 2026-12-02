@@ -101,6 +101,9 @@ cojo_fast: writes the aligned rows and notes in the log that GCTA's would be shi
 `--exact` reproduces the shifted rows (`--exact --cma-rows aligned` aligns them
 again). The `.jma.cojo` and `.ldr.cojo` files are the same either way.
 
+How often: in 119 of 4,446 runs on real data in the validation (GWAS loci almost all; one eQTL
+region), see [VALIDATION.md](VALIDATION.md#the-two-modes-compared).
+
 ## 3. `--cojo-backward` gives wrong results
 
 ```bash
@@ -153,6 +156,10 @@ including the rare tie between equal p-values above 0 (SNPs in perfect LD with i
 summary statistics, whose chi-squares differ only by rounding). `--exact` takes the
 first in panel order also among zeros, as GCTA does.
 
+How often: the selected SNPs changed in 8 of 4,446 runs on real data in the validation, at five
+loci of the LDL cholesterol and triglyceride GWAS (LDLR, SORT1, APOB, LPL, APOA5), and in no
+eQTL region, see [VALIDATION.md](VALIDATION.md#the-two-modes-compared).
+
 ## 6. How the summary statistics file is read
 
 `read_metafile` reads the file with C++ stream extraction, with these consequences, all
@@ -187,7 +194,7 @@ reproduced by cojo_fast:
 
 ## 8. GCTA 1.94.1 and 1.95.4 differ in one file
 
-On the 130 bundled cases the two releases write the same `.jma.cojo`, `.ldr.cojo`,
+On the 130 synthetic bundled cases the two releases write the same `.jma.cojo`, `.ldr.cojo`,
 `.cma.cojo` (where it is defined), `.given.cojo` and `.badsnps` files, byte for byte, and
 stop with the same messages. They differ in the layout of `.freq.badsnps`:
 
@@ -254,9 +261,9 @@ with a message where it is not.
     | `--cojo-joint --extract`: rs100730, rs100755 (neither has variance) | "collinearity problem" | finishes, `nan` in `.jma.cojo` |
     | `--cojo-cond`: rs100730 alone | finishes, 1,146 rows with `nan` | the same |
 
-    and in the campaign, `--cojo-cond` on two SNPs at the APOE locus with a panel of 40
-    samples, in which one of them has no carrier: GCTA finishes and writes `-nan` as the
-    conditional effect and p-value of 3,633 SNPs. cojo_fast stops in this case with exit
+    The same happens on real data with a small panel: `--cojo-cond` on two SNPs of which one
+    has no carrier among the people of the panel. GCTA finishes and writes `-nan` as the
+    conditional effect and p-value of every SNP. cojo_fast stops in this case with exit
     status 2 and the message `the SNP [...] has no variance in the reference panel and comes
     first in the model; GCTA's result is undefined in this case`. Removing the SNP (for
     instance with `--maf`) gives a defined run in both programs.
