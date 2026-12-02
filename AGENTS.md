@@ -218,8 +218,11 @@ cargo test --release      # about three minutes
   the binaries of the four platforms and pushes the Docker image. The Apptainer image is
   built locally from a clean checkout of the tag (`apptainer build cojo_fast-X.Y.Z-x86_64.sif
   container/cojo_fast.def`), checked with `selftest`, and attached to the release with its
-  checksum. The container of the original (`container/original/`) is built the same way and
-  kept in a release of its own, `original-gcta-1.95.4`.
+  checksum. The container of the original is published as its recipe only
+  (`container/original/gcta_original.def`, which downloads the authors' executable and
+  checks its SHA-256): the executable's archive bundles Intel MKL and the GNU Scientific
+  Library, whose licences put conditions on passing the files on, so the image is not put
+  into a release unless the maintainers decide so.
 * Benchmarks: `validation/benchmark.py` times stock GCTA and cojo_fast on a job list;
   `validation/bench/` holds the job lists and the scripts that turn the timings into
   `docs/BENCHMARKS.md` and the charts.

@@ -1,31 +1,32 @@
 <h1 align="center">cojo_fast</h1>
 
-<p align="center"><b>Conditional and joint analysis (GCTA-COJO) of summary statistics.<br>GCTA's output files, byte for byte, at about 100× less CPU time.</b></p>
+<p align="center"><b>Conditional and joint analysis (GCTA-COJO) of summary statistics.<br>GCTA's output files, byte for byte, at 56× less CPU time.</b></p>
 
 <p align="center">
   <a href="https://github.com/fast-genetics/cojo_fast/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/fast-genetics/cojo_fast?color=2a78d6"></a>
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-GPL--3.0-2a78d6"></a>
-  <a href="#install"><img alt="platform" src="https://img.shields.io/badge/platform-Linux%20x86--64-59636e"></a>
-  <a href="docs/VALIDATION_REPORT.md"><img alt="validated" src="https://img.shields.io/badge/validated-187%2C314%20runs%20identical-1baf7a"></a>
+  <a href="#install"><img alt="platform" src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-59636e"></a>
+  <a href="docs/VALIDATION.md"><img alt="validated" src="https://img.shields.io/badge/validated-4%2C996%20runs%20identical-1baf7a"></a>
 </p>
 
-| 99× | 0 of 187,314 | 1 file |
+| 56× | 0 of 4,996 | 1 file |
 |:---:|:---:|:---:|
-| less CPU time over the validation | runs differ from GCTA 1.95.4 | no dependencies, Linux x86-64 |
+| less CPU time over the validation | runs differ from GCTA 1.95.4 | no dependencies, Linux, macOS, Windows |
 
 cojo_fast is a rewrite of the COJO module of [GCTA](https://yanglab.westlake.edu.cn/software/gcta/)
 in Rust: `--cojo-slct`, `--cojo-top-SNPs`, `--cojo-joint`, `--cojo-cond` and their options. It
 does not change the method. It repeats GCTA's arithmetic step for step, so it writes the files
 GCTA writes. Replace `gcta64` by `cojo_fast` in your command and nothing else changes.
 
-For a handful of loci, GCTA is fine. This tool is for hundreds of thousands.
+For a handful of loci, GCTA is fine: a run takes it seconds to minutes. This tool is for
+thousands of loci or genes, and for the loci with hundreds of signals that take GCTA an hour.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/speedup-dark.svg">
-  <img alt="Run time of stock GCTA against cojo_fast" src="docs/img/speedup-light.svg" width="760">
+  <img alt="CPU time of GCTA 1.95.4 against cojo_fast: 300 GWAS loci 88 minutes against 81 seconds, the same loci in one batch call 59 seconds, twelve hard cases 13 minutes against 20 seconds" src="docs/img/speedup-light.svg" width="760">
 </picture>
 
-<sub>Every bar is GCTA-COJO itself against cojo_fast, on one thread of the same node. <b>One 1 Mb locus</b> is one GWAS window with the reference panel of one chromosome. <b>Whole chromosome</b> is <code>--cojo-slct</code> over chromosome 10. <b>Locus with 318 signals</b> is the slowest locus of the validation. <b>All validation runs</b> is the total of the 187,314 runs.</sub>
+<sub>Every pair of bars is GCTA-COJO against cojo_fast in CPU time (user plus system), one thread each, on the same machine and input. <b>One run per locus</b>: 300 loci of four GWAS with the 1000 Genomes panel of 633 Europeans, the same command for both. <b>All loci in one batch call</b>: the same 300 loci given to <code>cojo_fast batch</code>, which reads the summary statistics itself. <b>Hard cases</b>: the MHC, APOE, LPA and APOA5 with two panels, twelve runs. Wall time and memory are in <a href="docs/BENCHMARKS.md">docs/BENCHMARKS.md</a>.</sub>
 
 ## Install
 
@@ -34,11 +35,20 @@ curl -L -o cojo_fast https://github.com/fast-genetics/cojo_fast/releases/latest/
 chmod +x cojo_fast && ./cojo_fast selftest
 ```
 
-One file, nothing else to install. Linux on Intel or AMD (x86-64), glibc 2.17 or newer. On
-other systems (a Mac, ARM) use the container, which runs the same binary:
-`apptainer pull docker://ghcr.io/fast-genetics/cojo_fast:latest` or
-`docker run --rm ghcr.io/fast-genetics/cojo_fast:latest --help`. From source: `./build.sh` (needs a
-Rust toolchain).
+One file, nothing else to install. For other systems replace the last part of the address:
+
+| System | File | Results |
+|---|---|---|
+| Linux, Intel or AMD (glibc 2.17 or newer) | `cojo_fast-x86_64-linux` | identical to GCTA 1.95.4 (the reference platform) |
+| Linux, arm64 (glibc 2.17 or newer) | `cojo_fast-aarch64-linux` | identical to the reference |
+| macOS 11 or newer, Apple silicon | `cojo_fast-arm64-macos` | identical to the reference |
+| Windows 10 or newer, x86-64 | `cojo_fast-x86_64-windows.exe` | identical to the reference |
+
+`selftest` says what it checked. On macOS, a file downloaded with a browser first needs
+`xattr -d com.apple.quarantine cojo_fast-arm64-macos`. Containers:
+`apptainer pull docker://ghcr.io/fast-genetics/cojo_fast:latest` (or
+`docker run ghcr.io/fast-genetics/cojo_fast:latest`), or the `.sif` file of the release.
+From source: `./build.sh`.
 
 ## Quick start
 
@@ -47,26 +57,58 @@ cojo_fast --bfile reference_panel --chr 1 --cojo-file trait.ma --cojo-slct --out
 ```
 
 The same command as with GCTA, with the same options, defaults and output files
-(`result.jma.cojo`, `.ldr.cojo`, `.cma.cojo`). For many loci or genes in one call, with the
-panel read only once, use `cojo_fast batch` (see [AGENTS.md](AGENTS.md)).
+(`result.jma.cojo`, `.ldr.cojo`, `.cma.cojo`). A small run with its expected output is in
+[`examples/`](examples). For many loci or genes in one call, with the panel read only once,
+use `cojo_fast batch` (see [AGENTS.md](AGENTS.md)).
+
+By default cojo_fast runs with the corrections listed under
+[Errors of GCTA that are fixed here](#errors-that-are-fixed). `--exact` gives GCTA's
+results exactly, errors included, for reproducing an existing analysis.
 
 ## Is it really the same?
 
 | What was compared with GCTA 1.95.4 | How much | Different |
 |---|---:|---:|
-| All output files, 65 option sets, three reference panels | 187,314 runs | **0** \* |
-| Panels with unusual content (missing calls, duplicates, ...) | 396 runs | **0** |
-| Every selection step at 17 digits, against a program built from GCTA's source | 3,910 runs | **0** |
-| Batch mode, the code path without AVX2, no search shortcuts | 160,277 runs | **0** |
+| All output files, 67 option sets, two reference panels, eQTL regions and GWAS loci | 4,600 runs | **0** \* |
+| Panels with unusual content (missing calls, duplicates, no variance, ...) | 396 runs | **0** \* |
+| Every selection step at 17 digits, against a program built from GCTA's source | 3,781 runs | **0** |
+| Batch mode, the code path without AVX2, and no search shortcuts | 12,894 runs | **0** |
+| The 145 bundled cases, on each of the four platforms | 145 runs | **0** |
 
-\* In 5,561 runs three columns of `.cma.cojo` differ that GCTA itself leaves undefined (they
-change from one GCTA run to the next). Compared with `--gcta-compat`: by default cojo_fast
-corrects two errors of GCTA and says so in the log. Details in
-[`docs/VALIDATION_REPORT.md`](docs/VALIDATION_REPORT.md) and [`docs/GCTA_NOTES.md`](docs/GCTA_NOTES.md).
+\* In 226 of these runs three columns of `.cma.cojo` differ that GCTA itself leaves
+undefined (they change from one GCTA run to the next); everything else in them is identical.
 
-The runs on the two 1000 Genomes panels (GTEx v8 from the eQTL Catalogue, twelve GWAS from
-the GWAS Catalog) can be repeated by anyone with the scripts in [`validation/`](validation).
-Those on the INTERVAL reference panel, which is not public, cannot.
+The comparison is of the exact mode (`--exact`) on Linux x86-64, the reference platform.
+The binaries for the other three platforms give the same bytes on the bundled cases, which
+include three real loci of the public validation. All of it runs on public data (1000
+Genomes 30x, GTEx v8 from the eQTL Catalogue, four GWAS from the GWAS Catalog) and can be
+repeated by anyone with the scripts in [`validation/`](validation). Details:
+[docs/VALIDATION.md](docs/VALIDATION.md).
+
+<a name="errors-that-are-fixed"></a>
+<details>
+<summary><b>Errors of GCTA that are fixed here</b></summary>
+
+Two errors of GCTA 1.95.4 are corrected by default. Each has its own switch, and the log
+says when a correction changed the result.
+
+- **Ties at p = 0** (`--zero-p-ties chisq`, GCTA's behaviour: `first`). Above |z| of about
+  37.6 a conditional p-value underflows to exactly 0. Among several such SNPs GCTA picks the
+  first in panel order, not the strongest. cojo_fast picks the largest conditional
+  chi-square. Every later round then follows from another SNP, so the selection can differ
+  a lot. In the validation this changed the selected SNPs in 8 of 4,446 runs on real data,
+  at five lipid loci (LDLR, SORT1, APOB, LPL, APOA5), and in none of the eQTL regions.
+- **Shifted `.cma.cojo` rows** (`--cma-rows aligned`, GCTA's behaviour: `shifted`). When the
+  last round of the selection drops a SNP by the collinearity test, GCTA prints the
+  conditional results one row off from that SNP on. cojo_fast prints each result next to
+  its own SNP. This changed the `.cma.cojo` file in 119 of the 4,446 runs on real data; the
+  selected SNPs are the same.
+
+There are no other differences: every speed-up is in both modes and changes no byte.
+`--exact` turns both corrections off. Examples on the bundled data and the responsible lines
+of GCTA's source: [docs/GCTA_NOTES.md](docs/GCTA_NOTES.md).
+
+</details>
 
 <details>
 <summary><b>Commands and options</b></summary>
@@ -75,10 +117,12 @@ Those on the INTERVAL reference panel, which is not public, cannot.
 |---|---|
 | `cojo_fast <GCTA options>` | one run, GCTA's interface and files |
 | `cojo_fast batch --jobs jobs.tsv` | many runs on one panel, from `.ma` files or windows of a tabix-indexed table (`--format gwas-ssf` or `eqtl-catalogue`) |
+| `cojo_fast selftest` | three bundled runs against GCTA's stored output, and the arithmetic kernels |
 
 Available: `--cojo-slct`, `--cojo-top-SNPs`, `--cojo-joint`, `--cojo-cond`, `--cojo-p`,
 `--cojo-wind`, `--cojo-collinear`, `--diff-freq`, `--cojo-gc`, `--extract`, `--exclude`,
-`--keep`, `--remove`, `--maf`, `--chr`, `--thread-num` and more. Not available, stops with a
+`--keep`, `--remove`, `--maf`, `--chr`, `--thread-num` and more. Not in GCTA: `--exact`,
+`--zero-p-ties`, `--cma-rows`, `--precision`, `--quiet`. Not available, stops with a
 message: `--cojo-sblup`, `--cojo-backward`, `--mbfile`, BGEN input. Everything is in
 [AGENTS.md](AGENTS.md) and `cojo_fast --help`.
 
@@ -87,42 +131,68 @@ message: `--cojo-sblup`, `--cojo-backward`, `--mbfile`, BGEN input. Everything i
 <details>
 <summary><b>How it was validated</b></summary>
 
-187,314 runs on GTEx v8 eQTL regions of 49 tissues, the loci of twelve GWAS and 264 whole
-chromosomes, with three reference panels and 65 option sets, were made by stock GCTA 1.95.4
-and by cojo_fast. With `--gcta-compat` every output file was byte-identical. In 5,561 runs
-three `.cma.cojo` columns differ that GCTA itself leaves undefined. Full report:
-[docs/VALIDATION_REPORT.md](docs/VALIDATION_REPORT.md).
+GCTA 1.95.4 and cojo_fast `--exact` were run on the same inputs and every output file was
+compared byte by byte: 4,600 runs on 2,838 regions (GTEx v8 eQTL regions of three tissues
+and the loci of four GWAS, 139 kb to 4 Mb), with the 1000 Genomes 30x panels of 633
+Europeans and of all 3,202 people, 67 option sets, and 25 kinds of damaged or unusual
+summary statistics; then 396 runs on eleven kinds of unusual panels. No run differs. Where
+GCTA stops with an error (222 runs), cojo_fast stops with the same message. The default
+mode was compared with the exact mode on the same runs, per correction.
+
+Three things are not GCTA's bytes in exact mode, because GCTA's own output is not defined
+there or is not a result: the three undefined `.cma.cojo` columns above (cojo_fast writes
+the conditional results GCTA means to write), a first SNP without variance in the panel
+(GCTA reads memory it never wrote, cojo_fast stops with a message; no run of the validation),
+and the wording of the `.log` file.
+
+How to repeat it: [docs/VALIDATION.md](docs/VALIDATION.md).
 
 </details>
 
 <details>
-<summary><b>Where cojo_fast differs from GCTA by default</b></summary>
+<summary><b>Time and memory as the problem grows</b></summary>
 
-Two errors of GCTA 1.95.4 are corrected unless you pass `--gcta-compat`, and the log says when
-a correction changed the result:
-
-- **Ties at p = 0.** Above |z| of about 37.6 conditional p-values underflow to 0, and GCTA
-  then picks the first such SNP in panel order, not the strongest. cojo_fast picks the largest
-  conditional chi-square. On real data this changed the selection at 38 GWAS loci.
-- **Shifted `.cma.cojo` rows** after a collinearity rejection in the last round. cojo_fast
-  prints each result next to its own SNP.
-
-Examples and the responsible lines of GCTA's source: [docs/GCTA_NOTES.md](docs/GCTA_NOTES.md).
-
-</details>
-
-<details>
-<summary><b>Time and memory by panel size</b></summary>
+All times are CPU seconds on one thread; wall time, memory and every single run are in
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/panel_time-dark.svg">
-  <img alt="Time of one 1 Mb locus by panel size, stock GCTA against cojo_fast" src="docs/img/panel_time-light.svg" width="760">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/bench_regions_time-dark.svg">
+  <img alt="CPU time against the number of loci, 1 to 300: GCTA 2 seconds to 5,302 seconds, cojo_fast 0.05 to 81 seconds, cojo_fast batch 59 seconds for 300" src="docs/img/bench_regions_time-light.svg" width="760">
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/panel_memory-dark.svg">
-  <img alt="Memory of one 1 Mb locus by panel size, stock GCTA against cojo_fast" src="docs/img/panel_memory-light.svg" width="760">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/bench_window_time-dark.svg">
+  <img alt="CPU time of one run against the number of variants in the region, 577 to 37,043: GCTA 7 to 551 seconds, cojo_fast 0.14 to 15 seconds" src="docs/img/bench_window_time-light.svg" width="760">
 </picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/bench_signals_time-dark.svg">
+  <img alt="CPU time of one run against the number of selected SNPs, 1 to 208: GCTA 7 to 168 seconds, cojo_fast 0.2 to 6.6 seconds" src="docs/img/bench_signals_time-light.svg" width="760">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/bench_panel_time-dark.svg">
+  <img alt="CPU time of one locus against the number of people in the panel, 633 to 12,808: GCTA 1.3 to 26 seconds, cojo_fast 0.04 to 0.13 seconds" src="docs/img/bench_panel_time-light.svg" width="760">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/bench_panel_memory-dark.svg">
+  <img alt="Peak memory of one locus against the number of people in the panel: GCTA 0.17 to 1.2 GB, cojo_fast 0.02 to 0.04 GB" src="docs/img/bench_panel_memory-light.svg" width="760">
+</picture>
+
+| Hard case (1000 Genomes, 3,202 people) | SNPs selected | GCTA CPU s | cojo_fast CPU s | GCTA GB | cojo_fast GB |
+|---|---:|---:|---:|---:|---:|
+| MHC, 9 Mb, LDL cholesterol | 37 | 158 | 3.1 | 1.83 | 0.22 |
+| MHC, 9 Mb, triglycerides | 29 | 131 | 2.6 | 1.83 | 0.21 |
+| APOE, 2 Mb, LDL cholesterol | 75 | 68 | 1.6 | 0.69 | 0.05 |
+| LPA, 2 Mb, coronary artery disease | 27 | 38 | 0.5 | 1.83 | 0.09 |
+| 9p21, 10 Mb, coronary artery disease, 633 people, 300 SNPs selected | 300 | 2,382 | 17.4 | 1.18 | 0.30 |
+| Chromosome 6, LDL cholesterol, 633 people, 700,000 variants | 127 | 1,512 | 17.0 | 1.43 | 1.00 |
+
+The gain is 11 to 199 times in every run that was timed, and it grows with the number of
+people in the panel and with the number of signals. In absolute terms it is worth having
+from a few hundred loci on, or for a single locus with a hundred or more signals. One small
+locus takes GCTA 2 to 10 seconds; for a handful of those, GCTA is fine.
 
 </details>
 
@@ -131,13 +201,11 @@ Examples and the responsible lines of GCTA's source: [docs/GCTA_NOTES.md](docs/G
 
 * GCTA reads the whole variant file of the panel and steps through the whole genotype file
   for every run; cojo_fast looks up the variants a run names and reads only their
-  genotypes. On a panel of 15 million variants and 12,000 samples this alone is the
-  difference between minutes and a second.
+  genotypes.
 * GCTA rebuilds a vector of centred genotypes for every variance and covariance; cojo_fast
   sums over the packed genotypes, in the order of GCTA's sums (four running sums, as
   Eigen's SSE2 code keeps them), so the results are bit-identical on any CPU. AVX2 is used
-  where available and gives the same bits. Such a sum is a chain of additions that cannot
-  be reordered, so four of them are run side by side.
+  where available and gives the same bits.
 * GCTA recomputes the conditional p-value of every SNP in every round at a cost that grows
   with the square of the number of selected SNPs. cojo_fast ranks the SNPs by a cheap
   estimate and computes GCTA's exact value only for those that can be the minimum; rounds
@@ -157,13 +225,22 @@ Examples and the responsible lines of GCTA's source: [docs/GCTA_NOTES.md](docs/G
 <details>
 <summary><b>Limitations</b></summary>
 
-* x86-64 Linux. (Nothing in the arithmetic is x86-specific, but only this was tested.)
 * Reference panels as PLINK1 binary filesets with integer chromosome codes, as for GCTA.
-* p-values use `exp()` of the system's C library, as GCTA's do. Two machines with different
-  C libraries can differ in the last printed digit of a p-value, for GCTA and for
-  cojo_fast alike; on the same machine the two agree.
-* Memory: the genotypes of the variants of a run, 2 bits per sample and variant, plus one
-  number per selected SNP and variant in its window.
+* In scope is the conditional and joint analysis from start to end: reading the panel and
+  the summary statistics, the selection (`--cojo-slct`, `--cojo-forward`, `--cojo-top-SNPs`), the joint fit
+  (`--cojo-joint`) and the conditional analysis (`--cojo-cond`), with GCTA's options for
+  them.
+* Out of scope, with the reason: `--cojo-sblup` (another method, with a result of its own
+  to validate); the rest of GCTA (GREML, GRM, fastGWA and so on: other programs under one
+  name); `--mbfile`, dosage and BGEN panels (other readers, each with its own cases to
+  build; panels of COJO are almost always PLINK1 filesets); `--cojo-backward` (GCTA's
+  backward selection reads matrices of the wrong size after the first removal, so it has
+  no defined result to reproduce). The others can be proposed as additions.
+* The comparison with GCTA itself was made on Linux x86-64, where GCTA's released
+  executable runs. The other platforms are compared with the Linux results.
+* Memory: the genotypes of the variants of a run, 2 bits per person and variant, plus one
+  number per selected SNP and variant in its window. A whole chromosome of 700,000 variants
+  with 633 people needs 1 GB.
 
 </details>
 
@@ -172,9 +249,9 @@ Examples and the responsible lines of GCTA's source: [docs/GCTA_NOTES.md](docs/G
 | | |
 |---|---|
 | Original | The COJO module of [GCTA](https://yanglab.westlake.edu.cn/software/gcta/) 1.95.4, by Jian Yang and colleagues |
-| Licence of the original | GPL-3.0 |
-| What was ported | `src/cojo.rs`, `src/run.rs` and `src/stat.rs` are ports of GCTA's source |
-| Other code followed | Eigen 3.4.0 (MPL 2.0): parts of the sparse LDLT in `src/sparse.rs`, whose ordering routine is a port of CSparse's `cs_amd` (Timothy Davis, LGPL 2.1 or later). DCDFLIB (public domain): `src/stat.rs` |
+| Licence of the original | GPL-3.0 (source), MIT notice in the archive of the executable |
+| What was ported | `src/cojo.rs`, `src/run.rs`, `src/panel.rs` and `src/stat.rs` are ports of GCTA's source (`main/joint_meta.cpp` and what it needs from `main/data.cpp` and `main/StatFunc.cpp`). Nothing was written from the paper alone |
+| Other code followed | Eigen 3.4.0 (MPL 2.0): parts of the sparse LDLT in `src/sparse.rs`, whose ordering routine is a port of CSparse's `cs_amd` (Timothy Davis, LGPL 2.1 or later). DCDFLIB (public domain): `src/stat.rs` (notices in [THIRD_PARTY.md](THIRD_PARTY.md)) |
 | Licence of cojo_fast | GPL-3.0-or-later |
 
 The method is COJO by Jian Yang and colleagues; please cite their papers, not this
@@ -188,10 +265,11 @@ repository:
 
 ## More
 
-- [AGENTS.md](AGENTS.md): every command and option, compact, for people, scripts and AI agents
-- [docs/VALIDATION_REPORT.md](docs/VALIDATION_REPORT.md): what was tested and the results; [docs/VALIDATION.md](docs/VALIDATION.md): how to repeat it
+- [AGENTS.md](AGENTS.md): every command and option, compact, for people, scripts and AI agents, and how to work on this repository
+- [docs/VALIDATION.md](docs/VALIDATION.md): how it was tested, and how to repeat it
+- [docs/BENCHMARKS.md](docs/BENCHMARKS.md): every timing, with CPU time, wall time and peak memory
 - [docs/GCTA_NOTES.md](docs/GCTA_NOTES.md): what was learned about GCTA-COJO while porting it
-- [docs/DETAILS.md](docs/DETAILS.md): all timings, both ways of calling it, what "the same numbers" means exactly, and every difference from GCTA with its counts
-- [Contributing](https://github.com/fast-genetics/skills/blob/main/CONTRIBUTING.md), and how to report a result that differs from the original
+- [docs/DETAILS.md](docs/DETAILS.md): both ways of calling it, and what "the same" means exactly
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to report a result that differs from the original, and how to contribute
 
 Written by Claude (Anthropic's AI model) under the direction of nickhir.
