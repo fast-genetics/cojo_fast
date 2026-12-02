@@ -1,0 +1,13 @@
+job_id	tool	repeat	host	ma_rows	ma_matched	wall_s	user_s	sys_s	max_rss_mb	exit	n_selected	jma_md5
+bench|chrom|kg38_eur|ldl_chr22|whole	stock	0	-	609255	145638	391.723	385.74	4.86	674	0	101	7d8f8a20228af92fc428527496df0327
+bench|chrom|kg38_eur|ldl_chr22|whole	cojo_fast	0	-	609255	145638	6.118	5.80	0.17	314	0	101	7d8f8a20228af92fc428527496df0327
+bench|chrom|kg38_eur|ldl_chr22|whole	cojo_fast_default	0	-	609255	145638	6.004	5.78	0.17	315	0	101	7d8f8a20228af92fc428527496df0327
+bench|chrom|kg38_eur|cad_chr22|whole	stock	0	-	264579	141355	8.131	7.79	0.24	201	0	6	bb28a5456181a5165412048705065bd9
+bench|chrom|kg38_eur|cad_chr22|whole	cojo_fast	0	-	264579	141355	0.815	0.62	0.12	156	0	6	bb28a5456181a5165412048705065bd9
+bench|chrom|kg38_eur|cad_chr22|whole	cojo_fast_default	0	-	264579	141355	0.766	0.63	0.10	155	0	6	bb28a5456181a5165412048705065bd9
+bench|chrom|kg38_eur|ldl_chr19|whole	stock	0	-	1008179	242564	628.177	618.52	6.09	813	0	104	0013f8f71175d3ec0da1142811e22a0e
+bench|chrom|kg38_eur|ldl_chr19|whole	cojo_fast	0	-	1008179	242564	26.789	25.73	0.65	451	0	104	0013f8f71175d3ec0da1142811e22a0e
+bench|chrom|kg38_eur|ldl_chr19|whole	cojo_fast_default	0	-	1008179	242564	24.676	24.32	0.26	477	0	119	8370e7c0480f5490e307a9a26add0467
+bench|chrom|kg38_eur|ldl_chr6|whole	stock	0	-	2790160	699995	1518.119	1504.47	10.54	1464	0	127	c15fe452b2a4b47bdd7c849145565447
+bench|chrom|kg38_eur|ldl_chr6|whole	cojo_fast	0	-	2790160	699995	17.127	16.22	0.77	1023	0	127	c15fe452b2a4b47bdd7c849145565447
+bench|chrom|kg38_eur|ldl_chr6|whole	cojo_fast_default	0	-	2790160	699995	15.122	14.28	0.78	1032	0	117	83bc4a8fa970b3b32dc5e291230ee415

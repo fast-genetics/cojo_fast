@@ -19,13 +19,18 @@ Every number here was measured on public data and can be repeated with
   disk. The panel of 3,202 people and the tables of summary statistics on a network share
   (CIFS), which is why the wall times of the runs on that panel are several times their CPU
   times.
-* **Runs at once.** The timed runs did not have the machine to themselves: four runs went
-  side by side on the four cores, one per core, so no core was left free.
-  CPU time is little affected by this, wall time is; read the wall times as upper bounds.
+* **Runs at once.** Three runs went side by side on the four cores, one per core, and the
+  fourth core was left free.
+* **The files.** The timings of every run are in [`docs/results/bench/`](results/bench)
+  (`window.tsv`, `signals.tsv`, `panel.tsv`, `hard.tsv`, `chrom.tsv`, `regions.tsv`,
+  `batch_timings.tsv`), and the tables below are made from them:
+  `Rscript validation/bench/summarise_bench.R docs/results`. The files `usage_*.tsv.gz`
+  beside them hold CPU time and memory sampled every half second during each run (see the
+  last section).
 * **Panels larger than 1000 Genomes.** The rows with 6,404 and 12,808 people are the 3,202
   people of 1000 Genomes written two and four times into one fileset (chromosome 22). They
   show how time and memory grow with the number of people, not another population.
-* **Repeats.** The runs of the first two tables were made twice and the one with the least
+* **Repeats.** The runs of the first three tables were made twice and the one with the least
   CPU time counts; the others once.
 * **Same result.** In every timed run GCTA and cojo_fast `--exact` wrote the same
   `.jma.cojo`. The last column says whether the default mode selects the same SNPs; where
@@ -52,9 +57,9 @@ sums were 48,946 s for GCTA and 1,073 s for cojo_fast in exact mode.
 
 * One small locus takes GCTA 2 to 10 CPU seconds and cojo_fast 0.05 to 0.2. For a handful
   of loci, GCTA is fine.
-* The gain is in the totals: 300 loci take GCTA 88 minutes of CPU time and cojo_fast 81
+* The gain is in the totals: 300 loci take GCTA 89 minutes of CPU time and cojo_fast 82
   seconds, or 59 seconds in one batch call.
-* It grows with the number of people in the panel (33 times with 633 people, 199 times with
+* It grows with the number of people in the panel (26 times with 633 people, 197 times with
   12,808), because GCTA reads and holds every person's genotypes of the whole chromosome,
   and with the number of signals (a locus with 300 selected SNPs: 40 minutes against 17
   seconds).
