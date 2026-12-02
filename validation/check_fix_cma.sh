@@ -1,5 +1,5 @@
 #!/bin/bash
-# The corrected .cma.cojo (cojo_fast --gcta-compat --cojo-fix-cma, i.e. the default mode without
+# The corrected .cma.cojo (cojo_fast --exact --cma-rows aligned, i.e. the default mode without
 # the tie rule at p = 0, and what cojo_fast writes where GCTA's
 # own file is undefined) against the reference program built with the two fixes
 # (validation/oracle/build.sh ... fixed), at 17 significant digits, on the selection cases
@@ -25,7 +25,7 @@ while IFS=$'\t' read -r case panel ma opts stock_exit rest; do
         [ -f "$T/c.$e" ] && mv -f "$T/c.$e" "$T/c.prev.$e"
     done
     "$O" --bfile "$panel" --cojo-file "$ma.ma" --out "$T/o" --precision 17 $opts > /dev/null 2>&1; eo=$?
-    "$C" --bfile "$panel" --cojo-file "$ma.ma" --out "$T/c" --precision 17 --gcta-compat --cojo-fix-cma --quiet $opts > /dev/null 2>&1; ec=$?
+    "$C" --bfile "$panel" --cojo-file "$ma.ma" --out "$T/c" --precision 17 --exact --cma-rows aligned --quiet $opts > /dev/null 2>&1; ec=$?
     if [ "$stock_exit" != 0 ] && [ $ec != 0 ] && [ $eo = 0 ]; then front=$((front + 1)); continue; fi
     n=$((n + 1)); ok=1
     [ $((eo == 0)) -eq $((ec == 0)) ] || ok=0

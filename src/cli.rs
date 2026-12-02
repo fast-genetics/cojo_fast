@@ -347,12 +347,30 @@ pub fn parse_into(args: &[String], o: &mut Opts, threads: &mut usize, echo: &mut
             }
             // ---- options of cojo_fast that GCTA does not have ----
             "--cojo-fix-cma" => {
-                o.fix_cma = true;
+                o.cma_rows_aligned = Some(true);
                 echo.push("--cojo-fix-cma".to_string());
             }
-            "--gcta-compat" => {
+            "--cma-rows" => {
+                let v = val(&mut i, a)?;
+                o.cma_rows_aligned = Some(match v.as_str() {
+                    "aligned" => true,
+                    "shifted" => false,
+                    _ => return Err("--cma-rows needs a value: aligned or shifted.".to_string()),
+                });
+                echo.push(format!("--cma-rows {}", v));
+            }
+            "--zero-p-ties" => {
+                let v = val(&mut i, a)?;
+                o.zero_ties_by_chisq = Some(match v.as_str() {
+                    "chisq" => true,
+                    "first" => false,
+                    _ => return Err("--zero-p-ties needs a value: chisq or first.".to_string()),
+                });
+                echo.push(format!("--zero-p-ties {}", v));
+            }
+            "--exact" | "--gcta-compat" => {
                 o.gcta_compat = true;
-                echo.push("--gcta-compat".to_string());
+                echo.push(a.to_string());
             }
             "--precision" => {
                 let v = atoi(&val(&mut i, a)?);
@@ -394,7 +412,8 @@ USAGE
   cojo_fast batch --bfile PANEL --jobs JOBS.tsv --out PREFIX [options]
       Many runs on one reference panel in one call (cojo_fast batch --help).
   cojo_fast selftest
-      Check the arithmetic kernels of this build on this machine.
+      Check this build on this machine: the arithmetic kernels, and three bundled runs
+      against the stored output of GCTA 1.95.4.
 
 ANALYSES (GCTA's names; one of them is required)
   --cojo-slct            stepwise model selection of independent signals
@@ -437,14 +456,20 @@ OUTPUT
   --thread-num N         threads (default 1); the results do not depend on it
 
 NOT IN GCTA
-  --gcta-compat          reproduce GCTA 1.95.4 byte for byte, also in the two places where
-                         cojo_fast corrects it by default: (1) when several conditional
-                         p-values underflow to 0, GCTA selects the first of them in panel
-                         order, cojo_fast the one with the largest chi-square; (2) when the
-                         last round drops a SNP by the collinearity test, GCTA prints the
-                         .cma.cojo results shifted by one row, cojo_fast aligned. Both are
-                         noted in the log when they happen. See the README.
-  --cojo-fix-cma         aligned .cma.cojo rows also with --gcta-compat
+  --exact                reproduce GCTA 1.95.4 byte for byte, also in the two places where
+                         cojo_fast corrects it by default. Each correction has a switch of
+                         its own, which wins over --exact; both are noted in the log when
+                         they change a result. See docs/GCTA_NOTES.md.
+                         (--gcta-compat is the older name of --exact.)
+  --zero-p-ties chisq|first
+                         when several conditional p-values underflow to 0: take the SNP with
+                         the largest conditional chi-square (chisq, the default) or the
+                         first of them in panel order (first, as GCTA does)
+  --cma-rows aligned|shifted
+                         when the last round drops a SNP by the collinearity test: print
+                         each .cma.cojo result next to its own SNP (aligned, the default) or
+                         shifted by one row (shifted, as GCTA does).
+                         (--cojo-fix-cma is the older name of --cma-rows aligned.)
   --quiet                no messages on the terminal (they are still written to the log)
 
 EXIT STATUS
