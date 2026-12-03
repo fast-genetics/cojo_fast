@@ -290,6 +290,79 @@ fn batch_from_a_table_equals_a_run_on_the_ma_file_it_writes() {
 }
 
 #[test]
+fn the_stored_p_value_decides_nothing() {
+    // p is recomputed from b and se: whatever the p column holds (the p-values, 0 for all of
+    // them as a table writes what a double cannot hold, 1e-400, a word, another column of the
+    // table), every output file is the same. Both modes.
+    let dir = scratch("golden_p_column");
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+    let ma = std::fs::read_to_string(data.join("gwas.ma")).unwrap();
+    let with_p = |f: &dyn Fn(usize) -> &'static str| -> String {
+        let mut out = String::new();
+        for (i, line) in ma.lines().enumerate() {
+            let mut v: Vec<&str> = line.split('\t').collect();
+            assert_eq!(v.len(), 8);
+            if i > 0 {
+                v[6] = f(i);
+            }
+            out.push_str(&v.join("\t"));
+            out.push('\n');
+        }
+        out
+    };
+    std::fs::write(dir.join("zero.ma"), with_p(&|_| "0")).unwrap();
+    std::fs::write(dir.join("mixed.ma"), with_p(&|i| ["0", "1e-400", "x", "1", "0.0"][i % 5])).unwrap();
+    let exts = ["jma.cojo", "ldr.cojo", "cma.cojo"];
+    for mode in [&[][..], &["--exact"][..]] {
+        for (name, file) in [("as_stored", data.join("gwas.ma")), ("zero", dir.join("zero.ma")), ("mixed", dir.join("mixed.ma"))] {
+            let out = Command::new(env!("CARGO_BIN_EXE_cojo_fast"))
+                .current_dir(&data)
+                .args(["--bfile", "panel", "--cojo-slct", "--cojo-file"])
+                .arg(&file)
+                .arg("--out")
+                .arg(dir.join(name))
+                .args(mode)
+                .output()
+                .unwrap();
+            assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
+        }
+        assert!(std::fs::read(dir.join("as_stored.jma.cojo")).unwrap().len() > 100);
+        for other in ["zero", "mixed"] {
+            let d = same_files(&dir, "as_stored", other, &exts);
+            assert!(d.is_empty(), "p column {} {:?}: differs in {:?}", other, mode, d);
+        }
+    }
+    // the table mode: --p-col names the column that is copied into the COJO input, no more
+    let jobs_path = dir.join("jobs.in.tsv");
+    std::fs::write(&jobs_path, "job_id\tchr\tstart\tend\toptions\nt1\t1\t1\t10000000\t--cojo-slct\nt3\t2\t1\t100000000\t--cojo-slct --cojo-wind 500\n").unwrap();
+    for col in ["p_value", "beta", "n"] {
+        let out = Command::new(env!("CARGO_BIN_EXE_cojo_fast"))
+            .current_dir(&data)
+            .args(["batch", "--bfile", "panel", "--sumstats", "gwas_table.tsv.gz", "--ldr", "--p-col", col, "--jobs"])
+            .arg(&jobs_path)
+            .arg("--out")
+            .arg(dir.join(format!("batch_{}", col)))
+            .arg("--stock-files")
+            .arg(dir.join(format!("files_{}", col)))
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
+    }
+    assert!(std::fs::read(dir.join("batch_p_value.jma.tsv")).unwrap().len() > 100);
+    for col in ["beta", "n"] {
+        for e in ["jma.tsv", "ldr.tsv"] {
+            assert!(std::fs::read(dir.join(format!("batch_p_value.{}", e))).unwrap() == std::fs::read(dir.join(format!("batch_{}.{}", col, e))).unwrap(), "--p-col {}: .{} differs", col, e);
+        }
+        for job in ["t1", "t3"] {
+            for e in exts {
+                let f = |c: &str| std::fs::read(dir.join(format!("files_{}/{}.{}", c, job, e))).unwrap();
+                assert!(f("p_value") == f(col), "--p-col {}: {}.{} differs", col, job, e);
+            }
+        }
+    }
+}
+
+#[test]
 fn options_that_are_not_ported_stop_with_a_message() {
     for opt in ["--cojo-sblup", "--cojo-backward", "--mbfile", "--reml", "--no-such-option"] {
         let out = Command::new(env!("CARGO_BIN_EXE_cojo_fast"))
