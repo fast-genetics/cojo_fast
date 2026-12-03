@@ -6,12 +6,9 @@ mod cojo;
 mod fmtg;
 mod kernels;
 mod panel;
-mod pread;
 mod prof;
 mod run;
 mod sparse;
-mod stat;
-mod tabix;
 
 use std::time::Instant;
 
@@ -208,8 +205,8 @@ fn selftest() -> i32 {
         }
     }
     // p-values: a few fixed points of the chi-square tail
-    let p = stat::pchisq1(29.716785);
-    if !((p / 5e-8 - 1.0).abs() < 1e-4) || stat::pchisq1(1500.0) != 0.0 || stat::pchisq1(0.0) != 1.0 {
+    let p = fast_dcdflib::pchisq1(29.716785);
+    if !((p / 5e-8 - 1.0).abs() < 1e-4) || fast_dcdflib::pchisq1(1500.0) != 0.0 || fast_dcdflib::pchisq1(0.0) != 1.0 {
         bad += 1;
     }
     println!("{}", version_banner());

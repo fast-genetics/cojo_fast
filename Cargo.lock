@@ -25,8 +25,10 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "cojo_fast"
-version = "2.0.0"
+version = "2.1.0"
 dependencies = [
+ "fast_dcdflib",
+ "fast_tabix",
  "flate2",
  "md-5",
  "memchr",
@@ -92,6 +94,27 @@ name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
+
+[[package]]
+name = "fast_dcdflib"
+version = "0.7.0"
+source = "git+https://github.com/fast-genetics/fast_core?rev=b2c842305e8fc00f714b610d301c663cab4bf60e#b2c842305e8fc00f714b610d301c663cab4bf60e"
+dependencies = [
+ "fast_libm",
+]
+
+[[package]]
+name = "fast_libm"
+version = "0.7.0"
+source = "git+https://github.com/fast-genetics/fast_core?rev=b2c842305e8fc00f714b610d301c663cab4bf60e#b2c842305e8fc00f714b610d301c663cab4bf60e"
+
+[[package]]
+name = "fast_tabix"
+version = "0.7.0"
+source = "git+https://github.com/fast-genetics/fast_core?rev=b2c842305e8fc00f714b610d301c663cab4bf60e#b2c842305e8fc00f714b610d301c663cab4bf60e"
+dependencies = [
+ "flate2",
+]
 
 [[package]]
 name = "flate2"

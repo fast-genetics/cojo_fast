@@ -4,7 +4,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::Read;
-use crate::pread::ReadAt;
+use fast_tabix::ReadAt;
 
 use crate::fmtg::atoi;
 

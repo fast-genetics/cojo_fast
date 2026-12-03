@@ -78,15 +78,16 @@ selected SNP depends on, and where cojo_fast takes it from:
 |---|---|---|
 | The COJO algorithm, the order of every sum | `main/joint_meta.cpp`, `main/data.cpp` | ported operation for operation: `src/cojo.rs`, `src/run.rs`, `src/panel.rs` |
 | Linear algebra | Eigen 3.4.0: dense products, `LDLT`, the sparse `SimplicialLDLT` with its AMD ordering | the same operations in the same order: `src/kernels.rs`, `src/sparse.rs` |
-| The chi-square p-value | DCDFLIB (`cdfchi`) | ported: `src/stat.rs` |
+| The chi-square p-value | DCDFLIB (`cdfchi`) | ported: fast_core's `fast_dcdflib`, with its own key from GCTA's copy of DCDFLIB |
 | Numbers as text | the C++ stream (`%g` with 6 digits), `atof`, `atoi` | own code: `src/fmtg.rs` |
-| `exp` of the C library (inside the p-value) | the system's | the system's |
+| `exp` of the C library (inside the p-value) | the system's | glibc's (2.28 and newer), carried in fast_core's `fast_libm` |
 | Random numbers | none | none |
 
-The last but one row is the only thing taken from the machine. It is why the comparison
-with GCTA is made on Linux x86-64, where GCTA's executable runs with the same C library.
-On the other platforms `exp` can differ in the last bit, which reaches a file only if it
-changes the sixth printed digit of a p-value or a comparison with the threshold; in the
+Nothing is taken from the machine. GCTA takes `exp` from the C library it runs with; the
+comparison with GCTA is made on Linux x86-64 with glibc 2.39, and cojo_fast carries that
+library's `exp`, so it gives the same p-values on every platform (until version 2.0.0 it
+called the system's `exp`, which can differ in the last bit; that reaches a file only if it
+changes the sixth printed digit of a p-value or a comparison with the threshold). In the
 145 bundled cases it does not, and the files are the same on all four platforms. None of
 these parts is in the organisation's shared library yet
 ([fast-genetics/skills, issue 19](https://github.com/fast-genetics/skills/issues/19));

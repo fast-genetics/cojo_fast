@@ -8,7 +8,7 @@ use std::io::Write as _;
 use crate::cojo::{Data, Engine, Params, SelectOutcome, Triple};
 use crate::fmtg::{atof, write_g};
 use crate::panel::{code_counts, read_file, to_upper, tokens, Arena, Bed, Bim, Fam, Geno, Res};
-use crate::stat::pchisq1;
+use fast_dcdflib::pchisq1;
 
 #[derive(Clone, Debug)]
 pub struct Opts {

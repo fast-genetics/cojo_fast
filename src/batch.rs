@@ -20,7 +20,7 @@ use rayon::prelude::*;
 use crate::cli;
 use crate::panel::{read_file, to_upper};
 use crate::run::{run_job, JobResult, Log, Opts, PanelBase};
-use crate::tabix::{first_line, Tbi};
+use fast_tabix::{first_line, Tbi};
 
 pub const HELP: &str = "\
 cojo_fast batch: many COJO runs on shared reference panels in one call.
