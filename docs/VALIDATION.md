@@ -75,10 +75,10 @@ newer), carried in fast_core, where GCTA calls the C library of its machine. Two
 can differ in the last bit of `exp()`; in a p-value printed with 6 digits that is visible
 about once in a hundred million values, so GCTA on another C library can differ from
 cojo_fast there. Up to version 2.2.0 every release ran the 145 bundled cases on each of the
-four platforms, and every file had the bytes of the Linux x86-64 result. Later releases build
-Linux x86-64 only; the four-platform run is started by hand before a version that changes
-platform-specific code, and the routines shared with the other tools are tested on all four
-in fast_core before each of its releases. Fifteen of those
+four platforms, and every file had the bytes of the Linux x86-64 result. Later releases are built
+and tested on Linux x86-64 only, and no workflow of this repository runs on the other three:
+the portable path of the sums is tested on Linux x86-64, and the routines shared with the
+other tools are tested on all four in fast_core before each of its releases. Fifteen of those
 cases are a sample of the public validation (three coronary artery disease loci with the
 1000 Genomes panel of 633 Europeans, five option sets each; `tests/make_real_data.sh`).
 
@@ -328,7 +328,8 @@ Since version 2.1.0 three parts are taken from the shared library
 
 * The library's p-value has its own answer key: 24,826 results of GCTA's own copy of
   DCDFLIB, and it was identical on 24.3 million arguments.
-* The 145 bundled runs give GCTA 1.95.4's files byte for byte, on each of the four platforms.
+* The 145 bundled runs give GCTA 1.95.4's files byte for byte, on each of the four platforms
+  up to version 2.2.0 and on Linux x86-64 since.
 * Versions 2.0.0 and 2.1.0 were run side by side with `cojo_fast batch` on the 63 loci of the
   four GWAS that lie on chromosomes 19, 21 and 22 (panel of 633 Europeans), in the default
   mode, with `--exact`, and with `--exact --cojo-p 1e-5`: 189 jobs, 2,189 selected SNPs,

@@ -83,7 +83,7 @@ results exactly, errors included, for reproducing an existing analysis.
 | Panels with unusual content (missing calls, duplicates, no variance, ...) | 396 runs | **0** \* |
 | Every selection step at 17 digits, against a program built from GCTA's source | 4,348 runs | **0** |
 | Batch mode, the code path without AVX2, and no search shortcuts | 12,894 runs | **0** |
-| The 145 bundled cases, on each of the four platforms | 145 runs | **0** |
+| The 145 bundled cases (on each of the four platforms up to version 2.2.0) | 145 runs | **0** |
 
 \* In 226 of these runs three columns of `.cma.cojo` differ that GCTA itself leaves
 undefined (they change from one GCTA run to the next); everything else in them is identical.
