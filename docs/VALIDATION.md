@@ -58,9 +58,9 @@ there, or is not a result:
 ## The platforms
 
 Linux x86-64 is the reference platform: GCTA's released executable runs there, and all
-comparisons with GCTA above were made there. cojo_fast is also built natively for Linux
-arm64, macOS on Apple silicon and Windows x86-64, and these are compared with the reference
-results.
+comparisons with GCTA above were made there. cojo_fast also builds from source on Linux
+arm64, macOS on Apple silicon and Windows x86-64 (no binary is released for them after
+version 2.2.0), and these are compared with the reference results.
 
 | Output | Rule on Linux arm64, macOS arm64 and Windows x86-64 |
 |---|---|
@@ -74,8 +74,11 @@ additions and multiplications everywhere. `exp()` in the p-values is glibc's (2.
 newer), carried in fast_core, where GCTA calls the C library of its machine. Two C libraries
 can differ in the last bit of `exp()`; in a p-value printed with 6 digits that is visible
 about once in a hundred million values, so GCTA on another C library can differ from
-cojo_fast there. The release workflow runs the 145 bundled cases on each of the
-four platforms, and every file has the bytes of the Linux x86-64 result. Fifteen of those
+cojo_fast there. Up to version 2.2.0 every release ran the 145 bundled cases on each of the
+four platforms, and every file had the bytes of the Linux x86-64 result. Later releases build
+Linux x86-64 only; the four-platform run is started by hand before a version that changes
+platform-specific code, and the routines shared with the other tools are tested on all four
+in fast_core before each of its releases. Fifteen of those
 cases are a sample of the public validation (three coronary artery disease loci with the
 1000 Genomes panel of 633 Europeans, five option sets each; `tests/make_real_data.sh`).
 
