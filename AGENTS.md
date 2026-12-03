@@ -140,8 +140,14 @@ given list of SNPs" (`--cojo-joint` or `--cojo-cond` with SNPs in near-perfect L
 * **`.cma.cojo` after `--cojo-top-SNPs` or `--cojo-p` above 0.001**: GCTA's own file is
   unusable there; cojo_fast's holds the conditional results. See README and
   docs/GCTA_NOTES.md before comparing the two.
-* **A result differs from GCTA in the last digit of a p-value** when the two ran on
-  different machines: p-values use the machine's C library `exp()`.
+* **A truncated table.** A tabix-indexed table that ends without bgzip's end-of-file block
+  (an interrupted copy) gives `error` for the jobs whose window reaches the cut, never a
+  shorter window (since version 2.1.0).
+* **A result differs from GCTA in the last digit of a p-value**: GCTA takes `exp()` from
+  the C library of the machine it runs on; cojo_fast carries glibc's (2.28 and newer, as on
+  the reference platform) and gives the same p-value everywhere. GCTA on macOS, or on a
+  Linux with an older glibc, can differ from it in the sixth digit about once in a hundred
+  million values.
 
 ## Do not
 
@@ -175,8 +181,9 @@ cargo test --release      # about three minutes
 | `src/run.rs` | one run: reading the `.ma` file, the filters, the order of GCTA's steps, the output files and log |
 | `src/sparse.rs` | Eigen's sparse LDLT with its ordering, operation for operation |
 | `src/kernels.rs` | sums over packed genotypes in the order of Eigen's reductions; AVX2 on x86-64, portable elsewhere |
-| `src/stat.rs`, `src/fmtg.rs` | the chi-square tail of DCDFLIB as GCTA calls it; printing numbers as C++ streams do |
-| `src/panel.rs`, `src/pread.rs`, `src/tabix.rs` | PLINK filesets read as GCTA reads them; file reads at an offset; tabix-indexed tables |
+| `src/fmtg.rs` | printing numbers as C++ streams do |
+| `src/panel.rs` | PLINK filesets read as GCTA reads them |
+| [fast_core](https://github.com/fast-genetics/fast_core), pinned by tag in `Cargo.toml` | the chi-square tail of DCDFLIB as GCTA calls it, with glibc's `exp` (`fast_dcdflib`, `fast_libm`); tabix-indexed tables and file reads at an offset (`fast_tabix`); each with its own answer key |
 | `src/batch.rs` | `cojo_fast batch`: many runs on one panel |
 | `src/cli.rs`, `src/main.rs` | options and help texts; `selftest` |
 | `tests/make_golden.py`, `tests/make_test_data.py`, `tests/make_real_data.sh` | make the bundled cases: GCTA's stored results (needs GCTA 1.95.4), the synthetic data, and three real loci cut from public data |
@@ -186,12 +193,16 @@ cargo test --release      # about three minutes
 
 ## Rules for a change
 
-* A change to anything that affects results (the first six rows of the table) comes with the
+* A change to anything that affects results (the first six rows of the table, and the tag of
+  fast_core) comes with the
   validation rerun: the bundled cases, and the comparison with stock GCTA on public data
   ([docs/VALIDATION.md](docs/VALIDATION.md)). `--exact` must keep writing GCTA's files byte for
   byte.
 * The order of floating-point operations is part of the result. Do not reorder a sum, replace
   a division by a multiplication, or let the compiler fuse a multiply and an add.
+* **The shared library.** A routine of GCTA's surroundings (DCDFLIB, the C library, tabix)
+  that is missing is added to fast_core with its answer key, not written here. No code here
+  calls the platform's maths library (`f64::exp`, `ln`, `powf` and the like).
 * **Adding a correction** (an error of GCTA that the default mode should fix): give it a
   named switch with the improved value as default and GCTA's as the other; make `--exact`
   select GCTA's; write to the log when it changed a result and name it in `not_as_gcta` of the

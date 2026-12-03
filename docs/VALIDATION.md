@@ -7,6 +7,9 @@ here was run on public data, on one machine, and can be repeated with the script
 
 ## Results
 
+The campaign below was run with version 2.0.0; see [the move to fast_core](#the-move-to-fast_core)
+for what was repeated for version 2.1.0.
+
 | What was compared with GCTA 1.95.4 | Runs | Every file identical | Only the undefined `.cma.cojo` columns differ | Different |
 |---|---:|---:|---:|---:|
 | Panel of 633 Europeans: eQTL regions and GWAS loci, 67 option sets | 4,000 | 3,857 | 143 | **0** |
@@ -67,10 +70,11 @@ results.
 Nothing in cojo_fast needs a tolerance: the sums over genotypes are in a fixed order (the
 AVX2 path and the portable path give the same bits, and both are tested against each other
 on every platform), and the sparse factorisation is integer bookkeeping plus the same
-additions and multiplications everywhere. The one function taken from the system is `exp()`
-in the p-values. Two C libraries can differ in the last bit of `exp()`; in a p-value printed
-with 6 digits that is visible about once in a hundred million values, for GCTA as for
-cojo_fast. It was not seen: the release workflow runs the 145 bundled cases on each of the
+additions and multiplications everywhere. `exp()` in the p-values is glibc's (2.28 and
+newer), carried in fast_core, where GCTA calls the C library of its machine. Two C libraries
+can differ in the last bit of `exp()`; in a p-value printed with 6 digits that is visible
+about once in a hundred million values, so GCTA on another C library can differ from
+cojo_fast there. The release workflow runs the 145 bundled cases on each of the
 four platforms, and every file has the bytes of the Linux x86-64 result. Fifteen of those
 cases are a sample of the public validation (three coronary artery disease loci with the
 1000 Genomes panel of 633 Europeans, five option sets each; `tests/make_real_data.sh`).
@@ -290,3 +294,23 @@ validation/run_public.sh ...`.
 one job list (`--suffix`, `--reverse`), and a rerun skips what is done. The results of GCTA
 stay on disk, so after a change to cojo_fast only cojo_fast has to run again (the parts
 `fast`, `modes`, `paths`, `batch`, `compare`: about two CPU hours).
+
+## The move to fast_core
+
+Since version 2.1.0 three parts are taken from the shared library
+[fast_core](https://github.com/fast-genetics/fast_core): the chi-square p-value
+(`fast_dcdflib`), `exp` inside it (`fast_libm`, glibc's), and the tabix reader
+(`fast_tabix`). The campaign above was not run again in full. What was done for the move:
+
+* The library's p-value has its own answer key: 24,826 results of GCTA's own copy of
+  DCDFLIB, and it was identical on 24.3 million arguments.
+* The 145 bundled runs give GCTA 1.95.4's files byte for byte, on each of the four platforms.
+* Versions 2.0.0 and 2.1.0 were run side by side with `cojo_fast batch` on the 63 loci of the
+  four GWAS that lie on chromosomes 19, 21 and 22 (panel of 633 Europeans), in the default
+  mode, with `--exact`, and with `--exact --cojo-p 1e-5`: 189 jobs, 2,189 selected SNPs,
+  500,544 conditional results and 137,517 LD values. Every table is identical.
+* Time is unchanged on the bundled loci (best of 7 runs each, within 5 % either way).
+* One behaviour differs, on damaged input only: a table cut off at the boundary of two
+  compressed blocks is an error for the windows that reach the cut, where version 2.0.0
+  analysed the rows that were left (`tests/golden.rs`,
+  `a_truncated_table_is_an_error_not_a_shorter_window`).
