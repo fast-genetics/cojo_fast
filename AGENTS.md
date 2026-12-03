@@ -57,7 +57,9 @@ Inputs
 * `--cojo-file`: text file with a header and the columns `SNP A1 A2 freq b se p N`, in this
   order (the header names are not read). **A1 is the effect allele, `freq` the frequency of
   A1, `b` the effect of A1.** `SNP` must equal the variant name in the panel. The `p`
-  column is not used (p is recomputed from b and se).
+  column is not used (p is recomputed from b and se): a p-value stored as 0 changes nothing.
+  Only a row whose p is `NA` or `.` is skipped, as in GCTA. The same holds for `--p-col` of
+  a batch table.
 
 Analyses (one is required)
 
