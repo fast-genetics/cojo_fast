@@ -5,7 +5,7 @@ cojo_fast is distributed under the GNU General Public License, version 3 or late
 
 ## GCTA
 
-`src/cojo.rs`, `src/run.rs`, `src/panel.rs` and `src/stat.rs` reimplement, function for function, the COJO
+`src/cojo.rs`, `src/run.rs` and `src/panel.rs` (and `fast_dcdflib` of fast_core) reimplement, function for function, the COJO
 module of GCTA 1.95.4 (`main/joint_meta.cpp` and the functions it needs from `main/data.cpp`
 and `main/StatFunc.cpp`), by Jian Yang and colleagues
 (https://yanglab.westlake.edu.cn/software/gcta/, source at https://github.com/jianyangqt/gcta).
@@ -94,7 +94,7 @@ https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html.
 
 ## DCDFLIB
 
-`src/stat.rs` repeats the routines `cumchi`, `cumgam`, `gratio`, `erf1` and `erfc1` of DCDFLIB
+fast_core's `fast_dcdflib` (which was `src/stat.rs` here) repeats the routines `cumchi`, `cumgam`, `gratio`, `erf1` and `erfc1` of DCDFLIB
 (Barry W. Brown, James Lovato, Kathy Russell; Department of Biomathematics, The University of
 Texas M.D. Anderson Cancer Center), in the C translation that GCTA ships. DCDFLIB is in the
 public domain. Its routines for the incomplete gamma function are by Armon H. Morris Jr.,
