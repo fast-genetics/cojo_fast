@@ -368,6 +368,15 @@ pub fn parse_into(args: &[String], o: &mut Opts, threads: &mut usize, echo: &mut
                 });
                 echo.push(format!("--zero-p-ties {}", v));
             }
+            "--missing-p" => {
+                let v = val(&mut i, a)?;
+                o.keep_missing_p = Some(match v.as_str() {
+                    "keep" => true,
+                    "skip" => false,
+                    _ => return Err("--missing-p needs a value: keep or skip.".to_string()),
+                });
+                echo.push(format!("--missing-p {}", v));
+            }
             "--exact" | "--gcta-compat" => {
                 o.gcta_compat = true;
                 echo.push(a.to_string());
@@ -456,10 +465,10 @@ OUTPUT
   --thread-num N         threads (default 1); the results do not depend on it
 
 NOT IN GCTA
-  --exact                reproduce GCTA 1.95.4 byte for byte, also in the two places where
+  --exact                reproduce GCTA 1.95.4 byte for byte, also in the three places where
                          cojo_fast corrects it by default. Each correction has a switch of
-                         its own, which wins over --exact; both are noted in the log when
-                         they change a result. See docs/GCTA_NOTES.md.
+                         its own, which wins over --exact; each is noted in the log when
+                         it changes a result. See docs/GCTA_NOTES.md.
                          (--gcta-compat is the older name of --exact.)
   --zero-p-ties chisq|first
                          when several conditional p-values underflow to 0: take the SNP with
@@ -470,6 +479,9 @@ NOT IN GCTA
                          each .cma.cojo result next to its own SNP (aligned, the default) or
                          shifted by one row (shifted, as GCTA does).
                          (--cojo-fix-cma is the older name of --cma-rows aligned.)
+  --missing-p keep|skip  a row of the summary statistics whose p is NA or . : keep it, since
+                         p is not used and b and se are given (keep, the default), or skip
+                         it (skip, as GCTA does)
   --quiet                no messages on the terminal (they are still written to the log)
 
 EXIT STATUS
