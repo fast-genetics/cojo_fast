@@ -191,9 +191,8 @@ has to pick between conditional p-values that are almost, not exactly, tied.
 
 The default mode differs from the exact mode by three corrections
 ([GCTA_NOTES.md](GCTA_NOTES.md), points 2, 5 and 11). The third, `--missing-p keep`, was
-added after the runs counted here: it is counted on the 145 bundled runs only, where it
-changes one (`ma_na_mix`, the case with missing fields), and its count on the 4,600 runs
-below is still to be made. The first two were each switched on alone, on top of
+added in version 2.2.0, after the runs counted here, and is not counted on them; what was
+done for it is in the last paragraph of this section. The first two were each switched on alone, on top of
 `--exact`, and compared with the exact mode on all 4,600 runs. 4,446 of the runs are on real
 summary statistics and 154 on the edge cases made on purpose (one of which, `huge_z`, scales
 the effects until p underflows).
@@ -216,6 +215,25 @@ the effects until p underflows).
   the formulas agrees with the aligned rows and not with GCTA's (below).
 * Every run whose result a correction changed says so in its log, and in the column
   `not_as_gcta` of the batch mode.
+
+**`--missing-p keep` (version 2.2.0).** A row whose p is `NA` or `.` is kept
+([GCTA_NOTES.md](GCTA_NOTES.md), point 11). The public campaign was not rerun for it, by
+decision of the maintainer: its tables are not expected to hold a row with an effect and
+without a p-value, and the reading of every other row is unchanged. What was checked instead:
+
+* With `--exact` the 145 bundled runs are GCTA's files byte for byte, as before. The
+  correction changes one of them, `ma_na_mix`: 7 more rows read, the same six SNPs selected,
+  7 more rows in `.cma.cojo`, the estimates moved in the sixth digit with the phenotypic
+  variance.
+* `validation/check_missing_p.py` makes damaged variants of the bundled summary statistics
+  (fields `NA`, `.`, missing, 0 or extra, short and empty lines, no final line break) and
+  compares version 2.1.0 with this one on the exit status and every output file. On 1,200
+  files (600 with every kind of damage, of which 502 end in GCTA's error, and 600 without
+  short and empty lines, of which 384 end with results) there was no difference in three
+  comparisons: the exact mode of the two versions; `--missing-p skip` against the default of
+  2.1.0; and the default against a run, of either version, on the same file with a number
+  written into the missing p fields. Rows were kept in 277 of the 1,200 files and an output
+  file changed in 239.
 
 ## The corrected `.cma.cojo`
 

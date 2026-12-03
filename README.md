@@ -106,9 +106,9 @@ says when a correction changed the result.
 - **A row without a p-value** (`--missing-p keep`, GCTA's behaviour: `skip`). GCTA leaves
   out a row whose p is `NA` or `.`, although it never uses the p column: p is recomputed
   from b and se. cojo_fast keeps the row when b, se and N are given. The variant is then a
-  candidate, appears in `.cma.cojo`, and counts towards the phenotypic variance. This
-  changed 1 of the 145 bundled runs (the case made for it); on the public tables of the
-  validation it has not been counted yet.
+  candidate, appears in `.cma.cojo`, and counts towards the phenotypic variance. Since
+  version 2.2.0. This changed 1 of the 145 bundled runs (the case made for it); it is not
+  counted on the public tables of the validation, where such rows are not expected.
 
 There are no other differences: every speed-up is in both modes and changes no byte.
 `--exact` turns the three corrections off. Examples on the bundled data and the responsible lines
