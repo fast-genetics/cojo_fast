@@ -39,7 +39,7 @@ over `--exact`. The log says when a correction changed a result.
 |---|---|---|
 | Several conditional p-values underflow to 0 (|z| above about 37.6): which SNP is selected | `--zero-p-ties chisq`: the largest conditional chi-square | `--zero-p-ties first`: the first of them in panel order |
 | The last round drops a SNP by the collinearity test: the rows of `.cma.cojo` | `--cma-rows aligned`: each result next to its own SNP | `--cma-rows shifted`: shifted by one row |
-| A row whose p is `NA` or `.`, with b, se and N given | `--missing-p keep`: the row is used (p is not) | `--missing-p skip`: the row is left out |
+| A row whose p is `NA` or `.`, with b, se and N given (since version 2.2.0) | `--missing-p keep`: the row is used (p is not) | `--missing-p skip`: the row is left out |
 
 Every speed-up is in both modes; the improved mode holds corrections only. `--gcta-compat` and
 `--cojo-fix-cma` are the older names of `--exact` and `--cma-rows aligned` and still work.
