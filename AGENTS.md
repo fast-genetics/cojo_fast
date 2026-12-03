@@ -213,14 +213,14 @@ cargo test --release      # about three minutes
   request and on main. `release.yml` builds and tests all four platforms when a new version
   reaches main, or by hand without publishing anything (the command is at the top of the
   file); run it by hand once before merging a new version that touches platform-specific
-  code. Both files are the
-  templates of the port-tool skill.
+  code. Both files are the templates of the port-tool skill.
 * **Releasing.** A release is made by merging a pull request: raise `version` in
   `Cargo.toml` and write `docs/releases/vX.Y.Z.md` (what changed, and any result that
   changes) in it. A new version without its notes fails the pull request. When it is merged,
   `release.yml` builds and tests the four platforms, tags the merge commit `vX.Y.Z`,
   publishes the release with the notes, the binaries and their checksums, and pushes the
-  Docker image. Nobody makes a tag by hand. The Apptainer image is built locally from a clean checkout of the tag (`apptainer build cojo_fast-X.Y.Z-x86_64.sif
+  Docker image. Nobody makes a tag by hand. The Apptainer image is built locally from a
+  clean checkout of the tag (`apptainer build cojo_fast-X.Y.Z-x86_64.sif
   container/cojo_fast.def`), checked with `selftest`, and attached to the release with its
   checksum. The container of the original is published as its recipe only
   (`container/original/gcta_original.def`, which downloads the authors' executable and
