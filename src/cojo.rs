@@ -16,7 +16,7 @@ use rayon::prelude::*;
 use crate::kernels::{dot_codes, dot_codes_x4, sqnorm_codes, sqnorm_codes_x4};
 use crate::panel::Geno;
 use crate::sparse::{redux_sum, ColMat, Ldlt, LowerMat};
-use crate::stat::pchisq1;
+use fast_dcdflib::pchisq1;
 
 /// Everything GCTA holds per matched variant after `init_massoc`.
 pub struct Data {

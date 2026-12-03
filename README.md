@@ -139,6 +139,12 @@ summary statistics; then 396 runs on eleven kinds of unusual panels. No run diff
 GCTA stops with an error (222 runs), cojo_fast stops with the same message. The default
 mode was compared with the exact mode on the same runs, per correction.
 
+These runs were made with version 2.0.0. Since version 2.1.0 the p-value, `exp` and the
+tabix reader come from the shared library [fast_core](https://github.com/fast-genetics/fast_core);
+for that step the 145 bundled runs were compared with GCTA's files again, and versions 2.0.0
+and 2.1.0 wrote identical tables for 63 GWAS loci under three option sets
+([docs/VALIDATION.md](docs/VALIDATION.md#the-move-to-fast_core)).
+
 Three things are not GCTA's bytes in exact mode, because GCTA's own output is not defined
 there or is not a result: the three undefined `.cma.cojo` columns above (cojo_fast writes
 the conditional results GCTA means to write), a first SNP without variance in the panel
@@ -250,8 +256,8 @@ locus takes GCTA 2 to 10 seconds; for a handful of those, GCTA is fine.
 |---|---|
 | Original | The COJO module of [GCTA](https://yanglab.westlake.edu.cn/software/gcta/) 1.95.4, by Jian Yang and colleagues |
 | Licence of the original | GPL-3.0 (source), MIT notice in the archive of the executable |
-| What was ported | `src/cojo.rs`, `src/run.rs`, `src/panel.rs` and `src/stat.rs` are ports of GCTA's source (`main/joint_meta.cpp` and what it needs from `main/data.cpp` and `main/StatFunc.cpp`). Nothing was written from the paper alone |
-| Other code followed | Eigen 3.4.0 (MPL 2.0): parts of the sparse LDLT in `src/sparse.rs`, whose ordering routine is a port of CSparse's `cs_amd` (Timothy Davis, LGPL 2.1 or later). DCDFLIB (public domain): `src/stat.rs` (notices in [THIRD_PARTY.md](THIRD_PARTY.md)) |
+| What was ported | `src/cojo.rs`, `src/run.rs` and `src/panel.rs` are ports of GCTA's source (`main/joint_meta.cpp` and what it needs from `main/data.cpp` and `main/StatFunc.cpp`). Nothing was written from the paper alone |
+| Other code followed | Eigen 3.4.0 (MPL 2.0): parts of the sparse LDLT in `src/sparse.rs`, whose ordering routine is a port of CSparse's `cs_amd` (Timothy Davis, LGPL 2.1 or later). DCDFLIB (public domain): the chi-square p-value, now in [fast_core](https://github.com/fast-genetics/fast_core) (notices in [THIRD_PARTY.md](THIRD_PARTY.md)) |
 | Licence of cojo_fast | GPL-3.0-or-later |
 
 The method is COJO by Jian Yang and colleagues; please cite their papers, not this
