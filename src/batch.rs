@@ -78,9 +78,10 @@ OUTPUT (PREFIX.*)
 
 status in PREFIX.jobs.tsv: ok (n_selected tells whether any signal was selected) or error
 (message holds what GCTA would print). not_as_gcta: - if the files are GCTA 1.95.4's, else
-zero_p_choice (a different SNP selected among conditional p-values of 0) and/or cma_aligned
-(the .cma.cojo rows GCTA shifts, aligned); --gcta-compat turns both corrections off. Exit status: 0 = all jobs ran, 1 = some jobs ended
-with an error, 2 = bad arguments.
+zero_p_choice (a different SNP selected among conditional p-values of 0), cma_aligned
+(the .cma.cojo rows GCTA shifts, aligned) and/or missing_p_kept (rows whose p is NA or .
+were kept; GCTA skips them); --exact turns the three corrections off.
+Exit status: 0 = all jobs ran, 1 = some jobs ended with an error, 2 = bad arguments.
 ";
 
 #[derive(Clone)]

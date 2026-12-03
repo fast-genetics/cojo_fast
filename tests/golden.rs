@@ -3,7 +3,7 @@
 //! tests/expected/manifest.tsv lists each case with GCTA's exit status, its error message and
 //! the MD5 of every output file (made by tests/make_golden.py with GCTA 1.95.4). The test
 //! runs the cojo_fast binary on the data in tests/data and compares. GCTA is not needed.
-//! The comparison with GCTA uses --gcta-compat, which turns off the two corrections
+//! The comparison with GCTA uses --gcta-compat, which turns off the three corrections
 //! cojo_fast makes by default; the last tests check the corrections themselves.
 
 use md5::{Digest, Md5};
@@ -462,13 +462,14 @@ fn same_files(dir: &Path, a: &str, b: &str, exts: &[&str]) -> Vec<String> {
 #[test]
 fn by_default_the_cma_rows_are_aligned_and_nothing_else_changes() {
     // Without --gcta-compat every file is GCTA's except the .cma.cojo rows GCTA shifts, which
-    // are the ones --cojo-fix-cma writes; the case with underflowing p-values is checked below.
+    // are the ones --cojo-fix-cma writes; the case with underflowing p-values and the rows
+    // with a missing p-value (kept on both sides here) are checked below.
     let dir = scratch("default_mode");
     let mut failed = Vec::new();
     let mut aligned = 0;
     for c in cases().iter().filter(|c| c.name != "ma_huge_z") {
         let log = run_plain(c, &dir, &format!("{}.default", c.name), &[], None);
-        run_plain(c, &dir, &format!("{}.fixed", c.name), &["--gcta-compat", "--cojo-fix-cma"], None);
+        run_plain(c, &dir, &format!("{}.fixed", c.name), &["--gcta-compat", "--cojo-fix-cma", "--missing-p", "keep"], None);
         let d = same_files(&dir, &format!("{}.default", c.name), &format!("{}.fixed", c.name), &EXTS);
         if !d.is_empty() {
             failed.push(format!("{}: {}", c.name, d.join(", ")));
@@ -477,7 +478,7 @@ fn by_default_the_cma_rows_are_aligned_and_nothing_else_changes() {
             aligned += 1;
         }
     }
-    assert!(failed.is_empty(), "default mode differs from --gcta-compat --cojo-fix-cma:\n{}", failed.join("\n"));
+    assert!(failed.is_empty(), "default mode differs from --gcta-compat --cojo-fix-cma --missing-p keep:\n{}", failed.join("\n"));
     assert!(aligned >= 5, "only {} cases with aligned .cma.cojo rows", aligned);
 }
 
@@ -502,8 +503,8 @@ fn tied_zero_p_values_go_to_the_largest_chi_square() {
 
 #[test]
 fn each_correction_has_its_own_switch() {
-    // --exact is --gcta-compat; --cma-rows and --zero-p-ties set one correction each and win
-    // over --exact, so every mix of the two can be asked for by name.
+    // --exact is --gcta-compat; --cma-rows, --zero-p-ties and --missing-p set one correction
+    // each and win over --exact, so every mix of the three can be asked for by name.
     let dir = scratch("switches");
     let all = cases();
     let huge = all.iter().find(|c| c.name == "ma_huge_z").expect("case ma_huge_z");
@@ -516,12 +517,14 @@ fn each_correction_has_its_own_switch() {
             failed.push(format!("{}: {:?} against {:?}: {}", c.name, a.1, b.1, d.join(", ")));
         }
     };
-    for c in all.iter().take(40).chain(std::iter::once(huge)) {
+    let na = all.iter().find(|c| c.name == "ma_na_mix").expect("case ma_na_mix");
+    for c in all.iter().take(40).chain([huge, na]) {
         check(c, ("exact", &["--exact"]), ("compat", &["--gcta-compat"]));
-        check(c, ("exact2", &["--exact"]), ("named", &["--zero-p-ties", "first", "--cma-rows", "shifted"]));
-        check(c, ("default", &[]), ("named_default", &["--zero-p-ties", "chisq", "--cma-rows", "aligned"]));
+        check(c, ("exact2", &["--exact"]), ("named", &["--zero-p-ties", "first", "--cma-rows", "shifted", "--missing-p", "skip"]));
+        check(c, ("default", &[]), ("named_default", &["--zero-p-ties", "chisq", "--cma-rows", "aligned", "--missing-p", "keep"]));
         check(c, ("exact_cma", &["--exact", "--cma-rows", "aligned"]), ("old_cma", &["--gcta-compat", "--cojo-fix-cma"]));
-        check(c, ("exact_ties", &["--exact", "--zero-p-ties", "chisq"]), ("ties_only", &["--cma-rows", "shifted"]));
+        check(c, ("exact_ties", &["--exact", "--zero-p-ties", "chisq"]), ("ties_only", &["--cma-rows", "shifted", "--missing-p", "skip"]));
+        check(c, ("exact_p", &["--exact", "--missing-p", "keep"]), ("p_only", &["--zero-p-ties", "first", "--cma-rows", "shifted"]));
     }
     assert!(failed.is_empty(), "{}", failed.join("\n"));
     // the two switches are independent: with ties by chi-square the selection of ma_huge_z is
@@ -530,4 +533,65 @@ fn each_correction_has_its_own_switch() {
     assert!(d.is_empty(), "--exact --zero-p-ties chisq does not select as the default does");
     let d = same_files(&dir, "ma_huge_z.exact_cma", "ma_huge_z.exact", &["jma.cojo"]);
     assert!(d.is_empty(), "--cma-rows changed the selection");
+}
+
+#[test]
+fn a_row_with_a_missing_p_value_is_kept() {
+    // ma_na_mix has rows whose p is NA or `.` with b, se and N given. GCTA skips them (--exact,
+    // compared with GCTA above). By default they are kept, and the result is, file for file,
+    // what the exact mode gives when these p fields hold a number instead: the independent
+    // route, since the p column is not used.
+    let dir = scratch("missing_p");
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+    let ma = std::fs::read_to_string(data.join("gwas_na_mix.ma")).unwrap();
+    let na = |s: &str| s == "NA" || s == ".";
+    let (mut filled, mut n_filled) = (String::new(), 0);
+    for (i, line) in ma.lines().enumerate() {
+        let mut v: Vec<&str> = line.split('\t').collect();
+        if i > 0 && v.len() == 8 && na(v[6]) && !na(v[4]) && !na(v[5]) && !na(v[7]) {
+            v[6] = "0.5";
+            n_filled += 1;
+        }
+        filled.push_str(&v.join("\t"));
+        filled.push('\n');
+    }
+    assert!(n_filled >= 5, "only {} rows with a missing p-value alone", n_filled);
+    std::fs::write(dir.join("filled.ma"), filled).unwrap();
+    let run = |name: &str, file: &Path, extra: &[&str]| -> String {
+        let prefix = dir.join(name);
+        let out = Command::new(env!("CARGO_BIN_EXE_cojo_fast"))
+            .current_dir(&data)
+            .args(["--bfile", "panel", "--cojo-slct", "--cojo-p", "1e-6", "--quiet", "--cojo-file"])
+            .arg(file)
+            .arg("--out")
+            .arg(&prefix)
+            .args(extra)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(0));
+        std::fs::read_to_string(format!("{}.log", prefix.display())).unwrap()
+    };
+    let exts = ["jma.cojo", "ldr.cojo", "cma.cojo", "badsnps", "freq.badsnps"];
+    let log = run("default", &data.join("gwas_na_mix.ma"), &[]);
+    let log_exact = run("exact", &data.join("gwas_na_mix.ma"), &["--exact"]);
+    let log_filled = run("filled", &dir.join("filled.ma"), &["--exact", "--cma-rows", "aligned"]);
+    assert!(log.contains(&format!("Note: {} row(s) whose p-value is NA or . were kept", n_filled)), "no note in the log:\n{}", log);
+    assert!(log_exact.contains(&format!("Note: {} row(s) were skipped because their p-value is NA or .", n_filled)), "no note in the --exact log");
+    assert!(!log_filled.contains("p-value is NA"), "a note without a missing p-value");
+    let d = same_files(&dir, "default", "filled", &exts);
+    assert!(d.is_empty(), "keeping the rows is not the run with their p filled in: {}", d.join(", "));
+    let d = same_files(&dir, "default", "exact", &["cma.cojo"]);
+    assert!(!d.is_empty(), "the rows GCTA skips are not in the conditional results");
+    // the kept rows are in the default's .cma.cojo and not in GCTA's
+    let rows = |name: &str| std::fs::read_to_string(dir.join(format!("{}.cma.cojo", name))).unwrap().lines().count();
+    assert!(rows("default") > rows("exact"), "{} rows by default, {} with --exact", rows("default"), rows("exact"));
+    // the batch table names the correction
+    let jobs = dir.join("jobs.in.tsv");
+    std::fs::write(&jobs, "job_id\tma\toptions\nj1\tgwas_na_mix.ma\t--cojo-slct --cojo-p 1e-6\n").unwrap();
+    for (name, extra, tag) in [("batch", &[][..], true), ("batch_exact", &["--exact"][..], false), ("batch_skip", &["--missing-p", "skip"][..], false)] {
+        let out = Command::new(env!("CARGO_BIN_EXE_cojo_fast")).current_dir(&data).args(["batch", "--bfile", "panel", "--jobs"]).arg(&jobs).arg("--out").arg(dir.join(name)).args(extra).output().unwrap();
+        assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
+        let table = std::fs::read_to_string(dir.join(format!("{}.jobs.tsv", name))).unwrap();
+        assert_eq!(table.contains("missing_p_kept"), tag, "{}:\n{}", name, table);
+    }
 }

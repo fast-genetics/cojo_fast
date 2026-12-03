@@ -52,9 +52,12 @@ pub struct Opts {
     pub cma_rows_aligned: Option<bool>,
     /// --zero-p-ties chisq|first, if given
     pub zero_ties_by_chisq: Option<bool>,
+    /// --missing-p keep|skip, if given
+    pub keep_missing_p: Option<bool>,
     /// --exact (also --gcta-compat): reproduce GCTA 1.95.4 also where it is wrong (the
     /// .cma.cojo rows it shifts, the first in panel order among conditional p-values that
-    /// underflow to 0). Each of the two has a switch of its own, which wins over this one.
+    /// underflow to 0, the rows it skips for a missing p-value). Each of the three has a
+    /// switch of its own, which wins over this one.
     pub gcta_compat: bool,
     /// compute and return the .cma.cojo content of a selection run
     pub want_cma: bool,
@@ -96,6 +99,7 @@ impl Default for Opts {
             out_pc_thresh: -1.0,
             precision: 6,
             cma_rows_aligned: None,
+            keep_missing_p: None,
             zero_ties_by_chisq: None,
             gcta_compat: false,
             want_cma: true,
@@ -609,6 +613,9 @@ pub struct Matched {
     /// rows of the summary statistics that count, and those that name a variant of the panel
     pub n_rows: usize,
     pub n_candidates: usize,
+    /// rows whose p is NA or `.`: kept (missing-p correction), or skipped as in GCTA
+    pub n_missing_p: usize,
+    pub missing_p_kept: bool,
 }
 
 /// An error of `read_and_match`. GCTA has already written the two files of unmatched SNPs
@@ -665,6 +672,9 @@ fn read_and_match_inner(panel: &Panel, o: &Opts, ma: &[u8], ma_name: &str, log: 
     let mut str_buf: Vec<u8> = header.to_vec();
     let mut pos = if hdr_end < ma.len() { hdr_end + 1 } else { ma.len() };
     let is_na = |s: &[u8]| s == b"NA" || s == b".";
+    // the missing-p correction: p is not used, so a row whose p is NA keeps its b and se
+    let keep_missing_p = o.keep_missing_p.unwrap_or(!o.gcta_compat);
+    let mut n_missing_p: usize = 0;
     let to_f = |s: &[u8]| -> f64 { atof(std::str::from_utf8(s).unwrap_or("")) };
     loop {
         // getline: the last line is the one that ends at the end of the file
@@ -712,13 +722,28 @@ fn read_and_match_inner(panel: &Panel, o: &Opts, ma: &[u8], ma_name: &str, log: 
             continue;
         }
         let se_buf = to_f(&str_buf);
-        next(&mut str_buf);
-        if is_na(&str_buf) {
+        // the p field: read as text, never as a number
+        let mut p_missing = false;
+        if let Some(t) = it.next() {
+            // the stream variable holds the field in both cases, so a line that ends here is
+            // skipped by the test of N below, as in GCTA
+            str_buf.clear();
+            str_buf.extend_from_slice(t);
+            p_missing = is_na(t);
+        }
+        if p_missing && !keep_missing_p {
+            n_missing_p += !at_eof as usize;
             if at_eof {
                 break;
             }
             continue;
         }
+        let mut next = |str_buf: &mut Vec<u8>| {
+            if let Some(t) = it.next() {
+                str_buf.clear();
+                str_buf.extend_from_slice(t);
+            }
+        };
         next(&mut str_buf);
         if is_na(&str_buf) {
             if at_eof {
@@ -747,6 +772,7 @@ fn read_and_match_inner(panel: &Panel, o: &Opts, ma: &[u8], ma_name: &str, log: 
             gc_v.push(gc_buf);
         }
         count += 1;
+        n_missing_p += p_missing as usize;
         if let Some(i) = bim.find(&snp_buf) {
             if panel.included(i) {
                 cand.idx.push(i as u32);
@@ -759,6 +785,19 @@ fn read_and_match_inner(panel: &Panel, o: &Opts, ma: &[u8], ma_name: &str, log: 
         }
     }
     log.say(format!("GWAS summary statistics of {} SNPs read from [{}].", count, ma_name));
+    if n_missing_p > 0 {
+        if keep_missing_p {
+            log.say(format!(
+                "Note: {} row(s) whose p-value is NA or . were kept: the p column is not used (p is recomputed from b and se). GCTA 1.95.4 skips these rows (--exact or --missing-p skip reproduces that).",
+                n_missing_p
+            ));
+        } else {
+            log.say(format!(
+                "Note: {} row(s) were skipped because their p-value is NA or ., as in GCTA 1.95.4 (--exact or --missing-p skip), although the p column is not used and b and se may be given.",
+                n_missing_p
+            ));
+        }
+    }
     if vp_v.is_empty() {
         return Err(format!("no valid line of summary statistics in [{}]; GCTA reads past the end of an empty vector here.", ma_name).into());
     }
@@ -973,7 +1012,7 @@ fn read_and_match_inner(panel: &Panel, o: &Opts, ma: &[u8], ma_name: &str, log: 
         d.compute_msx_b();
     }
     let n_candidates = cand.idx.len();
-    Ok(Matched { data: d, idx, ref_a, badsnps, freq_badsnps, n_rows: count, n_candidates })
+    Ok(Matched { data: d, idx, ref_a, badsnps, freq_badsnps, n_rows: count, n_candidates, n_missing_p, missing_p_kept: keep_missing_p })
 }
 
 pub fn write_file(path: &str, content: &[u8]) -> Res<()> {
@@ -1315,6 +1354,9 @@ pub fn run_job(base: &PanelBase, o: &Opts, ma: &[u8], ma_name: &str, log: &mut L
     r.n_matched = mt.data.m();
     let (out, err) = analyse(panel.bim, &mt, panel.n_keep, o, log);
     r.out = out;
+    if mt.missing_p_kept && mt.n_missing_p > 0 {
+        r.out.not_as_gcta.push("missing_p_kept");
+    }
     r.error = err;
     r.badsnps = mt.badsnps;
     r.freq_badsnps = mt.freq_badsnps;
