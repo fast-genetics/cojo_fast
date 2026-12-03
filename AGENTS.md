@@ -138,6 +138,9 @@ given list of SNPs" (`--cojo-joint` or `--cojo-cond` with SNPs in near-perfect L
 * **`.cma.cojo` after `--cojo-top-SNPs` or `--cojo-p` above 0.001**: GCTA's own file is
   unusable there; cojo_fast's holds the conditional results. See README and
   docs/GCTA_NOTES.md before comparing the two.
+* **A truncated table.** A tabix-indexed table that ends without bgzip's end-of-file block
+  (an interrupted copy) gives `error` for the jobs whose window reaches the cut, never a
+  shorter window (since version 2.1.0).
 * **A result differs from GCTA in the last digit of a p-value**: GCTA takes `exp()` from
   the C library of the machine it runs on; cojo_fast carries glibc's (2.28 and newer, as on
   the reference platform) and gives the same p-value everywhere. GCTA on macOS, or on a

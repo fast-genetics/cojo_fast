@@ -290,6 +290,42 @@ fn batch_from_a_table_equals_a_run_on_the_ma_file_it_writes() {
 }
 
 #[test]
+fn a_truncated_table_is_an_error_not_a_shorter_window() {
+    // the table cut at the boundary of two compressed blocks: every block that is left is
+    // whole, so only bgzip's missing end-of-file block tells. A window that reaches the cut
+    // must end with an error; version 2.0.0 gave the rows that were left.
+    let dir = scratch("golden_truncated");
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+    let whole = std::fs::read(data.join("gwas_table.tsv.gz")).unwrap();
+    let mut blocks = Vec::new();
+    let mut o = 0usize;
+    while o < whole.len() {
+        blocks.push(o);
+        o += u16::from_le_bytes([whole[o + 16], whole[o + 17]]) as usize + 1;
+    }
+    assert!(blocks.len() >= 3, "the bundled table has too few blocks for this test");
+    let cut = blocks[blocks.len() / 2];
+    std::fs::write(dir.join("cut.tsv.gz"), &whole[..cut]).unwrap();
+    std::fs::copy(data.join("gwas_table.tsv.gz.tbi"), dir.join("cut.tsv.gz.tbi")).unwrap();
+    let jobs_path = dir.join("jobs.in.tsv");
+    std::fs::write(&jobs_path, "job_id\tchr\tstart\tend\nall\t1\t1\t900000000\n").unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_cojo_fast"))
+        .current_dir(&data)
+        .args(["batch", "--bfile", "panel", "--cojo-slct", "--sumstats"])
+        .arg(dir.join("cut.tsv.gz"))
+        .arg("--jobs")
+        .arg(&jobs_path)
+        .arg("--out")
+        .arg(dir.join("batch"))
+        .output()
+        .expect("cannot run cojo_fast batch");
+    assert_eq!(out.status.code(), Some(1), "{}", String::from_utf8_lossy(&out.stderr));
+    let table = std::fs::read_to_string(dir.join("batch.jobs.tsv")).unwrap();
+    let row = table.lines().nth(1).unwrap();
+    assert!(row.contains("\terror\t") && row.contains("truncated"), "{}", row);
+}
+
+#[test]
 fn options_that_are_not_ported_stop_with_a_message() {
     for opt in ["--cojo-sblup", "--cojo-backward", "--mbfile", "--reml", "--no-such-option"] {
         let out = Command::new(env!("CARGO_BIN_EXE_cojo_fast"))

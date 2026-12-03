@@ -310,3 +310,7 @@ Since version 2.1.0 three parts are taken from the shared library
   mode, with `--exact`, and with `--exact --cojo-p 1e-5`: 189 jobs, 2,189 selected SNPs,
   500,544 conditional results and 137,517 LD values. Every table is identical.
 * Time is unchanged on the bundled loci (best of 7 runs each, within 5 % either way).
+* One behaviour differs, on damaged input only: a table cut off at the boundary of two
+  compressed blocks is an error for the windows that reach the cut, where version 2.0.0
+  analysed the rows that were left (`tests/golden.rs`,
+  `a_truncated_table_is_an_error_not_a_shorter_window`).
