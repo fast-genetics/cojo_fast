@@ -176,7 +176,12 @@ reproduced by cojo_fast:
 * If a SNP occurs twice, the first row counts.
 * A1 is compared with both alleles of the panel after conversion to upper case; A2 is not
   compared with anything.
-* The p column is not used: p is recomputed from b and se.
+* The p column is not used: p is recomputed from b and se. The field is never read as a
+  number, so a p-value that the table stores as 0 (below the smallest double), or any other
+  text, changes nothing; only `NA` and `.` matter, by the rule above. In the batch mode the
+  column named by `--p-col` is copied as text into the COJO input and nothing more is done
+  with it. The test `the_stored_p_value_decides_nothing` holds both (p set to 0 in every
+  row, and `--p-col` pointed at other columns: the same files, in both modes).
 * All rows that pass the `NA` checks count towards the phenotypic variance (the median of
   2 f (1-f) N se^2 + ...), also those of SNPs that are not in the panel.
 
