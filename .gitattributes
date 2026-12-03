@@ -1,2 +1,4 @@
 # Test data are compared byte for byte: no line-ending conversion on any platform.
 * -text
+# GCTA summary statistics (.ma) are data, not Wolfram Language: keep them out of the language count.
+*.ma linguist-detectable=false
