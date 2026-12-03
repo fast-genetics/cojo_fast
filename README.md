@@ -35,20 +35,30 @@ curl -L -o cojo_fast https://github.com/fast-genetics/cojo_fast/releases/latest/
 chmod +x cojo_fast && ./cojo_fast selftest
 ```
 
-One file, nothing else to install. For other systems replace the last part of the address:
+One file, nothing else to install. That is the Linux binary for Intel or AMD processors
+(x86-64, glibc 2.17 or newer), the reference platform: its exact mode writes the files of
+GCTA 1.95.4 byte for byte. On other systems build it from source, which needs a Rust
+toolchain and a minute:
 
-| System | File | Results |
-|---|---|---|
-| Linux, Intel or AMD (glibc 2.17 or newer) | `cojo_fast-x86_64-linux` | identical to GCTA 1.95.4 (the reference platform) |
-| Linux, arm64 (glibc 2.17 or newer) | `cojo_fast-aarch64-linux` | identical to the reference |
-| macOS 11 or newer, Apple silicon | `cojo_fast-arm64-macos` | identical to the reference |
-| Windows 10 or newer, x86-64 | `cojo_fast-x86_64-windows.exe` | identical to the reference |
+```bash
+git clone https://github.com/fast-genetics/cojo_fast && cd cojo_fast
+cargo build --release && target/release/cojo_fast selftest
+```
 
-`selftest` says what it checked. On macOS, a file downloaded with a browser first needs
-`xattr -d com.apple.quarantine cojo_fast-arm64-macos`. Containers:
-`apptainer pull docker://ghcr.io/fast-genetics/cojo_fast:latest` (or
-`docker run ghcr.io/fast-genetics/cojo_fast:latest`), or the `.sif` file of the release.
-From source: `./build.sh`.
+| System | Against the reference |
+|---|---|
+| Linux, arm64 | identical |
+| macOS, Apple silicon | identical |
+| Windows, x86-64 | identical |
+
+`selftest` checks the build on your machine and says what it checked. No binary is released
+for these three systems: what the results rest on across systems is tested on all four in
+[fast_core](https://github.com/fast-genetics/fast_core) before each of its releases, and the
+145 bundled cases gave the same bytes on all four up to version 2.2.0, whose releases also
+hold binaries for Linux arm64, macOS and Windows. Containers:
+`docker run ghcr.io/fast-genetics/cojo_fast:latest` (or
+`apptainer pull docker://ghcr.io/fast-genetics/cojo_fast:latest`), and from the next
+release on the Apptainer image `cojo_fast-X.Y.Z-x86_64.sif` on the release page.
 
 ## Quick start
 

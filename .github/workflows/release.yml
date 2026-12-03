@@ -1,26 +1,29 @@
-# Release of a fast-genetics tool: copy to .github/workflows/release.yml and replace TOOL.
+# Release of cojo_fast (the template of the port-tool skill, references/release.yml).
 #
 # A release is made by merging a pull request that raises the version of Cargo.toml and adds
 # its notes, docs/releases/vX.Y.Z.md (issue fast-genetics/skills#26). On every pull request
 # and push to main the shared job release-version checks the version: a new version without
 # its notes fails the pull request. On the push to main of a new version: build and test the
-# binary natively on each platform, tag the commit vX.Y.Z, publish the release with the notes,
-# the binaries and their checksums (the shared job release-publish), and publish the Docker
-# image ghcr.io/<owner>/<tool>:<version> (and :latest). Nobody makes a tag by hand. The
-# Apptainer image is not built here: it is built locally and attached to the release
-# afterwards (see the port-tool skill, step 9).
+# binary of the reference platform, Linux x86-64, tag the commit vX.Y.Z, publish the release
+# with the notes, the binary, the Apptainer image and their checksums (the shared job
+# release-publish), and publish the Docker image ghcr.io/<owner>/<tool>:<version> (and
+# :latest). Nobody makes a tag or an image by hand.
 #
-# On demand (Actions tab, or
+# No binary is released for Linux arm64, macOS or Windows: their users build from source and
+# run selftest. Those three builds run only on demand (Actions tab, or
 #   gh api -X POST repos/fast-genetics/cojo_fast/actions/workflows/release.yml/dispatches -f ref=BRANCH):
-# the same builds and tests, nothing published. Use it before merging a new version that changes code that touches
-# platform-specific code.
+# then all four platforms and the Apptainer image are built and tested, and nothing is
+# published. Use it before merging a new version that changes platform-specific code of the
+# tool itself, not for every release.
 #
 # Platforms: Linux x86-64 is the reference platform (exact mode identical to the original).
-# Linux arm64, macOS arm64 and Windows x86-64 run the bundled cases with the tolerance of the
-# skill. Minutes: a macOS job is billed ten times its length, a Windows job twice, which is
-# why these builds run here and not in ci.yml. If the repository cannot use the
-# ubuntu-24.04-arm runner, that job waits for a runner and is cancelled after a day without
-# cost; build it under QEMU instead (docker/setup-qemu-action with the same image).
+# Linux arm64, macOS arm64 and Windows x86-64 run the same bundled cases and must write the
+# same bytes (the sums are in a fixed order, and exp() is glibc's, carried in fast_core).
+# Minutes: a macOS job is billed ten times its length, a Windows job twice, and a
+# macOS runner can keep a run waiting, which is why a release does not wait for them. If the
+# repository cannot use the ubuntu-24.04-arm runner, that job waits for a runner and is
+# cancelled after a day without cost; build it under QEMU instead (docker/setup-qemu-action
+# with the same image).
 name: release
 
 on:
@@ -52,18 +55,8 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        include:
-          - platform: x86_64-linux
-            os: ubuntu-latest
-            image: quay.io/pypa/manylinux2014_x86_64
-          - platform: aarch64-linux
-            os: ubuntu-24.04-arm
-            image: quay.io/pypa/manylinux2014_aarch64
-          - platform: arm64-macos
-            os: macos-15
-          - platform: x86_64-windows
-            os: windows-latest
-            ext: .exe
+        # a release builds the reference platform only; started by hand, all four
+        include: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '[{"platform":"x86_64-linux","os":"ubuntu-latest","image":"quay.io/pypa/manylinux2014_x86_64"},{"platform":"aarch64-linux","os":"ubuntu-24.04-arm","image":"quay.io/pypa/manylinux2014_aarch64"},{"platform":"arm64-macos","os":"macos-15"},{"platform":"x86_64-windows","os":"windows-latest","ext":".exe"}]' || '[{"platform":"x86_64-linux","os":"ubuntu-latest","image":"quay.io/pypa/manylinux2014_x86_64"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -78,7 +71,7 @@ jobs:
       - name: Name of the release file
         run: echo "ASSET=$TOOL-${{ matrix.platform }}${{ matrix.ext }}" >> "$GITHUB_ENV"
 
-      - name: Linux, in manylinux2014 (glibc 2.17), linked to the system maths library on purpose
+      - name: Linux, in manylinux2014 (glibc 2.17), glibc's maths functions carried in the binary
         if: runner.os == 'Linux'
         run: |
           docker run --rm -v "$PWD":/src -w /src ${{ matrix.image }} bash -euc '
@@ -109,8 +102,43 @@ jobs:
           path: dist/${{ env.ASSET }}
           retention-days: 7
 
+  # The Apptainer image, from container/cojo_fast.def and the sources of this commit. Built as
+  # root on the runner (a build needs it or user namespaces), run once, read for anything
+  # that names the machine, and kept as an artifact that publish attaches to the release.
+  apptainer:
+    needs: version
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && needs.version.outputs.release == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SIF: cojo_fast-${{ needs.version.outputs.version }}-x86_64.sif
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Apptainer
+        run: |
+          sudo add-apt-repository -y ppa:apptainer/ppa
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq apptainer
+          apptainer --version
+      - name: Build the image from this commit
+        run: |
+          mkdir dist
+          sudo apptainer build dist/$SIF container/$TOOL.def
+          sudo chown "$(id -u):$(id -g)" dist/$SIF
+      - name: Selftest in the image, and what the image says about itself
+        run: |
+          apptainer run dist/$SIF selftest
+          apptainer inspect --all dist/$SIF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.SIF }}
+          path: dist/${{ env.SIF }}
+          retention-days: 7
+
   publish:
-    needs: [version, build]
+    needs: [version, build, apptainer]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.version.outputs.release == 'true'
     permissions:
       contents: write
