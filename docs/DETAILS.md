@@ -55,7 +55,7 @@ where a correction changed something).
 A run counts as agreeing only if `.jma.cojo`, `.ldr.cojo`, `.cma.cojo`, `.given.cojo`,
 `.badsnps` and `.freq.badsnps` are the files GCTA wrote, byte for byte, and both programs
 end with the same status and error message. This is asked of the exact mode (`--exact`) on
-Linux x86-64; the binaries for Linux arm64, macOS and Windows are compared with the Linux
+Linux x86-64; the builds for Linux arm64, macOS and Windows are compared with the Linux
 x86-64 results and give the same bytes ([VALIDATION.md](VALIDATION.md#the-platforms)).
 
 There are three exceptions, all places where GCTA's own output is not defined or is not a

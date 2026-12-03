@@ -11,10 +11,12 @@ curl -L -o cojo_fast https://github.com/fast-genetics/cojo_fast/releases/latest/
 chmod +x cojo_fast && ./cojo_fast selftest     # Linux x86-64, glibc 2.17 or newer, nothing else needed
 ```
 
-Other platforms, same release page: `cojo_fast-aarch64-linux`, `cojo_fast-arm64-macos` (M chips),
-`cojo_fast-x86_64-windows.exe`. All of them write the same bytes as the Linux x86-64 binary on
-the bundled cases. Container: `apptainer pull docker://ghcr.io/fast-genetics/cojo_fast:latest`
-(or `docker run ghcr.io/fast-genetics/cojo_fast:latest`); the release page also has a `.sif` file.
+Other platforms (Linux arm64, macOS on M chips, Windows): no binary is released after
+version 2.2.0; build from source with `cargo build --release` (a Rust toolchain is all it
+needs) and run `target/release/cojo_fast selftest`. Linux x86-64 is the reference platform;
+the others write the same bytes on the bundled cases. Containers:
+`ghcr.io/fast-genetics/cojo_fast:X.Y.Z` (Docker; `apptainer pull docker://...` works too)
+and, from the release after 2.2.0 on, `cojo_fast-X.Y.Z-x86_64.sif` on the release page.
 
 ## Pick the mode
 
@@ -218,25 +220,27 @@ cargo test --release      # about three minutes
   `container/original/`, and commit the data, the expected files and the manifest row. Only
   synthetic or public data.
 * **Platforms.** Linux x86-64 is the reference. macOS on Apple silicon, Windows x86-64 and
-  Linux arm64 are built natively and must pass the same tests. No code that only
+  Linux arm64 build from source and must pass the same tests; no binary is released for
+  them. No code that only
   one architecture can run without a portable path beside it. Check the other targets before
   pushing: `cargo check --release --tests --target aarch64-apple-darwin` (and
   `x86_64-pc-windows-msvc`, `aarch64-unknown-linux-gnu`), after `rustup target add`.
 * **CI minutes are limited** (2,000 a month while the repository is private; a macOS minute
   counts ten times, a Windows minute twice). `ci.yml` runs on Linux only, once per pull
-  request and on main. `release.yml` builds and tests all four platforms when a new version
-  reaches main, or by hand without publishing anything (the command is at the top of the
-  file); run it by hand once before merging a new version that touches platform-specific
-  code. Both files are the templates of the port-tool skill.
+  request and on main. `release.yml` builds and tests the Linux x86-64 binary when a new
+  version reaches main. Started by hand (the command is at the top of the file), it builds
+  and tests all four platforms and publishes nothing; do that once before a release that
+  changes platform-specific code of cojo_fast itself (`src/kernels.rs`, file reading), not
+  for every release. Both files are the templates of the port-tool skill.
 * **Releasing.** A release is made by merging a pull request: raise `version` in
   `Cargo.toml` and write `docs/releases/vX.Y.Z.md` (what changed, and any result that
   changes) in it. A new version without its notes fails the pull request. When it is merged,
-  `release.yml` builds and tests the four platforms, tags the merge commit `vX.Y.Z`,
-  publishes the release with the notes, the binaries and their checksums, and pushes the
-  Docker image. Nobody makes a tag by hand. The Apptainer image is built locally from a
-  clean checkout of the tag (`apptainer build cojo_fast-X.Y.Z-x86_64.sif
-  container/cojo_fast.def`), checked with `selftest`, and attached to the release with its
-  checksum. The container of the original is published as its recipe only
+  `release.yml` builds and tests the Linux x86-64 binary, builds the Apptainer image from
+  `container/cojo_fast.def` and runs `selftest` in it, tags the merge commit `vX.Y.Z`,
+  publishes the release with the notes, the binary, the image and their checksums, and
+  pushes the Docker image `ghcr.io/fast-genetics/cojo_fast`. Nobody makes a tag or an image
+  by hand. No binary is released for the other platforms (fast-genetics/skills, issue 26).
+  The container of the original is published as its recipe only
   (`container/original/gcta_original.def`, which downloads the authors' executable and
   checks its SHA-256): the executable's archive bundles Intel MKL and the GNU Scientific
   Library, whose licences put conditions on passing the files on, so the image is not put
