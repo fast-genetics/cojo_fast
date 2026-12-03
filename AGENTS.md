@@ -23,7 +23,7 @@ the bundled cases. Container: `apptainer pull docker://ghcr.io/fast-genetics/coj
 | an existing `gcta64 ... --cojo-...` command | the same command with `cojo_fast` in place of `gcta64` |
 | many runs on the same reference panel | `cojo_fast batch --jobs jobs.tsv ...` |
 | summary statistics in a tabix-indexed table, many windows or genes | `cojo_fast batch` with `chr`, `start`, `end` columns |
-| results that must equal GCTA 1.95.4 byte for byte | add `--exact` (by default two errors of GCTA are corrected, see "The two modes") |
+| results that must equal GCTA 1.95.4 byte for byte | add `--exact` (by default three errors of GCTA are corrected, see "The two modes") |
 
 Every command prints its options with `--help`. Nothing is read from stdin, nothing is
 interactive, there is no config file. An unknown or unported option stops the program
@@ -31,7 +31,7 @@ interactive, there is no config file. An unknown or unported option stops the pr
 
 ## The two modes
 
-By default cojo_fast corrects two errors of GCTA 1.95.4. `--exact` turns both corrections off
+By default cojo_fast corrects three errors of GCTA 1.95.4. `--exact` turns the corrections off
 and gives GCTA's files byte for byte. Each correction also has its own switch, which wins
 over `--exact`. The log says when a correction changed a result.
 
@@ -39,6 +39,7 @@ over `--exact`. The log says when a correction changed a result.
 |---|---|---|
 | Several conditional p-values underflow to 0 (|z| above about 37.6): which SNP is selected | `--zero-p-ties chisq`: the largest conditional chi-square | `--zero-p-ties first`: the first of them in panel order |
 | The last round drops a SNP by the collinearity test: the rows of `.cma.cojo` | `--cma-rows aligned`: each result next to its own SNP | `--cma-rows shifted`: shifted by one row |
+| A row whose p is `NA` or `.`, with b, se and N given | `--missing-p keep`: the row is used (p is not) | `--missing-p skip`: the row is left out |
 
 Every speed-up is in both modes; the improved mode holds corrections only. `--gcta-compat` and
 `--cojo-fix-cma` are the older names of `--exact` and `--cma-rows aligned` and still work.
@@ -58,8 +59,8 @@ Inputs
   order (the header names are not read). **A1 is the effect allele, `freq` the frequency of
   A1, `b` the effect of A1.** `SNP` must equal the variant name in the panel. The `p`
   column is not used (p is recomputed from b and se): a p-value stored as 0 changes nothing.
-  Only a row whose p is `NA` or `.` is skipped, as in GCTA. The same holds for `--p-col` of
-  a batch table.
+  A row whose p is `NA` or `.` is kept by default; GCTA skips it, and so does `--exact`
+  (`--missing-p skip`). The same holds for `--p-col` of a batch table.
 
 Analyses (one is required)
 
