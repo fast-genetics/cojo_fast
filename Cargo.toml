@@ -12,8 +12,8 @@ rayon = "1"
 memchr = "2"
 flate2 = "1"
 md-5 = "0.10"
-fast_dcdflib = { git = "https://github.com/fast-genetics/fast_core", rev = "b2c842305e8fc00f714b610d301c663cab4bf60e" }
-fast_tabix = { git = "https://github.com/fast-genetics/fast_core", rev = "b2c842305e8fc00f714b610d301c663cab4bf60e" }
+fast_dcdflib = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.7.0" }
+fast_tabix = { git = "https://github.com/fast-genetics/fast_core", tag = "v0.7.0" }
 
 [profile.release]
 opt-level = 3

@@ -98,7 +98,7 @@ checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 [[package]]
 name = "fast_dcdflib"
 version = "0.7.0"
-source = "git+https://github.com/fast-genetics/fast_core?rev=b2c842305e8fc00f714b610d301c663cab4bf60e#b2c842305e8fc00f714b610d301c663cab4bf60e"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.7.0#1c0e43f3dbad449d18a5ee2e86c57c508198e229"
 dependencies = [
  "fast_libm",
 ]
@@ -106,12 +106,12 @@ dependencies = [
 [[package]]
 name = "fast_libm"
 version = "0.7.0"
-source = "git+https://github.com/fast-genetics/fast_core?rev=b2c842305e8fc00f714b610d301c663cab4bf60e#b2c842305e8fc00f714b610d301c663cab4bf60e"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.7.0#1c0e43f3dbad449d18a5ee2e86c57c508198e229"
 
 [[package]]
 name = "fast_tabix"
 version = "0.7.0"
-source = "git+https://github.com/fast-genetics/fast_core?rev=b2c842305e8fc00f714b610d301c663cab4bf60e#b2c842305e8fc00f714b610d301c663cab4bf60e"
+source = "git+https://github.com/fast-genetics/fast_core?tag=v0.7.0#1c0e43f3dbad449d18a5ee2e86c57c508198e229"
 dependencies = [
  "flate2",
 ]
