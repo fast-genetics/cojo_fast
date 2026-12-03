@@ -17,7 +17,7 @@ use std::time::Instant;
 
 fn version_banner() -> String {
     format!(
-        "cojo_fast {} (the COJO module of GCTA 1.95.4, two errors corrected unless --exact; code path: {})",
+        "cojo_fast {} (the COJO module of GCTA 1.95.4, three errors corrected unless --exact; code path: {})",
         env!("CARGO_PKG_VERSION"),
         kernels::code_path()
     )

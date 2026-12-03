@@ -89,7 +89,7 @@ repeated by anyone with the scripts in [`validation/`](validation). Details:
 <details>
 <summary><b>Errors of GCTA that are fixed here</b></summary>
 
-Two errors of GCTA 1.95.4 are corrected by default. Each has its own switch, and the log
+Three errors of GCTA 1.95.4 are corrected by default. Each has its own switch, and the log
 says when a correction changed the result.
 
 - **Ties at p = 0** (`--zero-p-ties chisq`, GCTA's behaviour: `first`). Above |z| of about
@@ -103,9 +103,15 @@ says when a correction changed the result.
   conditional results one row off from that SNP on. cojo_fast prints each result next to
   its own SNP. This changed the `.cma.cojo` file in 119 of the 4,446 runs on real data; the
   selected SNPs are the same.
+- **A row without a p-value** (`--missing-p keep`, GCTA's behaviour: `skip`). GCTA leaves
+  out a row whose p is `NA` or `.`, although it never uses the p column: p is recomputed
+  from b and se. cojo_fast keeps the row when b, se and N are given. The variant is then a
+  candidate, appears in `.cma.cojo`, and counts towards the phenotypic variance. This
+  changed 1 of the 145 bundled runs (the case made for it); on the public tables of the
+  validation it has not been counted yet.
 
 There are no other differences: every speed-up is in both modes and changes no byte.
-`--exact` turns both corrections off. Examples on the bundled data and the responsible lines
+`--exact` turns the three corrections off. Examples on the bundled data and the responsible lines
 of GCTA's source: [docs/GCTA_NOTES.md](docs/GCTA_NOTES.md).
 
 </details>

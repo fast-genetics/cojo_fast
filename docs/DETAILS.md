@@ -96,15 +96,16 @@ the panel and table readers and the p-value are to move there.
 
 | | Exact (`--exact`) | Improved (the default) |
 |---|---|---|
-| Output | GCTA 1.95.4's files, errors included | GCTA's files, except where one of the two corrections applies |
+| Output | GCTA 1.95.4's files, errors included | GCTA's files, except where one of the three corrections applies |
 | Checked against | GCTA: identical in all 4,996 runs | the exact mode: every difference counted, per correction |
 | Use it for | reproducing an existing analysis | everything else |
 
-The improved mode holds two corrections and nothing else; every speed-up is in both modes
+The improved mode holds three corrections and nothing else; every speed-up is in both modes
 and changes no byte. Each correction has a switch of its own (`--zero-p-ties chisq|first`,
-`--cma-rows aligned|shifted`), which wins over `--exact`, so that one can be tested alone.
+`--cma-rows aligned|shifted`, `--missing-p keep|skip`), which wins over `--exact`, so that
+one can be tested alone.
 A run whose result a correction changed says so in its log. What the corrections are, with
-examples: [GCTA_NOTES.md](GCTA_NOTES.md), points 2 and 5. How often they mattered:
+examples: [GCTA_NOTES.md](GCTA_NOTES.md), points 2, 5 and 11. How often they mattered:
 [VALIDATION.md](VALIDATION.md#the-two-modes-compared).
 
 Two further points of GCTA are not corrections because they do not change results:

@@ -8,15 +8,16 @@ each has a small example that runs on the data bundled with this repository (`te
 synthetic, made by `tests/make_test_data.py`).
 
 With `--exact`, cojo_fast reproduces GCTA wherever GCTA's output is defined, including
-where it is surprising. By default it corrects two of the points below, each with a switch
+where it is surprising. By default it corrects three of the points below, each with a switch
 of its own, and notes in the log when a correction changed something:
 
 | Correction | Point | Improved (default) | As GCTA |
 |---|---|---|---|
 | Rows of `.cma.cojo` after a SNP is dropped in the last round | 2 | `--cma-rows aligned` | `--cma-rows shifted` |
 | Which SNP is selected among conditional p-values of 0 | 5 | `--zero-p-ties chisq` | `--zero-p-ties first` |
+| A row of the summary statistics whose p is `NA` or `.` | 11 | `--missing-p keep` | `--missing-p skip` |
 
-`--exact` selects GCTA's behaviour for both; a named switch wins over it. Every speed-up is
+`--exact` selects GCTA's behaviour for all three; a named switch wins over it. Every speed-up is
 in both modes. Where GCTA's output is not defined (memory
 that was never written, point 1), cojo_fast says so in its log and writes the values GCTA
 evidently means to write.
@@ -178,7 +179,8 @@ reproduced by cojo_fast:
   compared with anything.
 * The p column is not used: p is recomputed from b and se. The field is never read as a
   number, so a p-value that the table stores as 0 (below the smallest double), or any other
-  text, changes nothing; only `NA` and `.` matter, by the rule above. In the batch mode the
+  text, changes nothing; only `NA` and `.` matter, by the rule above (point 11: by default
+  cojo_fast keeps such a row). In the batch mode the
   column named by `--p-col` is copied as text into the COJO input and nothing more is done
   with it. The test `the_stored_p_value_decides_nothing` holds both (p set to 0 in every
   row, and `--p-col` pointed at other columns: the same files, in both modes).
@@ -272,3 +274,41 @@ with a message where it is not.
     status 2 and the message `the SNP [...] has no variance in the reference panel and comes
     first in the model; GCTA's result is undefined in this case`. Removing the SNP (for
     instance with `--maf`) gives a defined run in both programs.
+
+## 11. A row is skipped for a missing p-value, although the p-value is not used
+
+`read_metafile` reads the seventh field of a row, p, into its text buffer and leaves the row
+out when the field is `NA` or `.`: the test it applies to b, se and N (point 6). The field is
+never converted to a number, and nothing is computed from it: p comes from b and se. So a
+variant with an effect, a standard error and a sample size is lost for a field that the
+analysis does not read. It is then missing from the candidates of the selection, from
+`.cma.cojo`, and from the rows whose median gives the phenotypic variance, which enters every
+joint and conditional estimate.
+
+This is not a slip of one line: GCTA treats a row with any missing field as missing. Keeping
+the row was decided by the maintainer, by the rule that no result depends on a stored
+p-value when the effect and its standard error are in the table.
+
+The bundled case `ma_na_mix` shows it. Seven of its rows have b, se and N and a p of `NA` or
+`.`:
+
+| `--cojo-slct --cojo-p 1e-6` on `gwas_na_mix.ma` | rows read | phenotypic variance | rows of `.cma.cojo` | pJ of rs100150 |
+|---|---:|---:|---:|---:|
+| GCTA, and cojo_fast with `--exact` | 1,486 | 1.14952 | 1,465 | 3.03552e-20 |
+| cojo_fast by default | 1,493 | 1.14949 | 1,472 | 3.03559e-20 |
+
+The six selected SNPs are the same here; the seven rows appear in `.cma.cojo`, and the
+estimates move in the sixth digit with the phenotypic variance.
+
+cojo_fast: by default the row is kept (`--missing-p keep`), and the log says how many were:
+`Note: 7 row(s) whose p-value is NA or . were kept: ...`. The column `not_as_gcta` of the
+batch table then holds `missing_p_kept`. The result is, file for file, what the exact mode
+gives on the same file with a number written into these p fields (the test
+`a_row_with_a_missing_p_value_is_kept`). `--exact` or `--missing-p skip` skips the row as
+GCTA does, and the log says how many rows were skipped for that reason. A row whose b, se or
+N is missing is skipped in both modes. A row that ends after the p field is skipped in both
+modes too, since its N is missing.
+
+How often: 1 of the 145 bundled runs (`ma_na_mix`). The public validation has not been
+counted yet; its tables are the GWAS Catalog's and the eQTL Catalogue's, where a row with
+an effect and without a p-value is not expected.

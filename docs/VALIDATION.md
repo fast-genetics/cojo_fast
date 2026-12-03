@@ -185,8 +185,11 @@ has to pick between conditional p-values that are almost, not exactly, tied.
 
 ## The two modes compared
 
-The default mode differs from the exact mode by two corrections
-([GCTA_NOTES.md](GCTA_NOTES.md), points 2 and 5). Each was switched on alone, on top of
+The default mode differs from the exact mode by three corrections
+([GCTA_NOTES.md](GCTA_NOTES.md), points 2, 5 and 11). The third, `--missing-p keep`, was
+added after the runs counted here: it is counted on the 145 bundled runs only, where it
+changes one (`ma_na_mix`, the case with missing fields), and its count on the 4,600 runs
+below is still to be made. The first two were each switched on alone, on top of
 `--exact`, and compared with the exact mode on all 4,600 runs. 4,446 of the runs are on real
 summary statistics and 154 on the edge cases made on purpose (one of which, `huge_z`, scales
 the effects until p underflows).
@@ -195,7 +198,7 @@ the effects until p underflows).
 |---|---:|---:|
 | `--zero-p-ties chisq`: other SNPs selected | 8 | 7 |
 | `--cma-rows aligned`: other rows in `.cma.cojo`, same selection | 119 | 8 |
-| Both (the default mode) | 120 | 9 |
+| Both (the default mode before `--missing-p keep`) | 120 | 9 |
 
 * **Ties at p = 0** need a conditional |z| above 37.6, so they occur only at very strong
   signals. On real data they changed the selection in 8 runs, at five loci of the two lipid
