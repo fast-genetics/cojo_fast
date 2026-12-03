@@ -220,8 +220,8 @@ cargo test --release      # about three minutes
   `container/original/`, and commit the data, the expected files and the manifest row. Only
   synthetic or public data.
 * **Platforms.** Linux x86-64 is the reference. macOS on Apple silicon, Windows x86-64 and
-  Linux arm64 build from source and must pass the same tests; no binary is released for
-  them. No code that only
+  Linux arm64 build from source and must pass the same tests (run them there when you can:
+  CI does not); no binary is released for them. No code that only
   one architecture can run without a portable path beside it. Check the other targets before
   pushing: `cargo check --release --tests --target aarch64-apple-darwin` (and
   `x86_64-pc-windows-msvc`, `aarch64-unknown-linux-gnu`), after `rustup target add`.
@@ -229,9 +229,11 @@ cargo test --release      # about three minutes
   counts ten times, a Windows minute twice). `ci.yml` runs on Linux only, once per pull
   request and on main. `release.yml` builds and tests the Linux x86-64 binary when a new
   version reaches main. Started by hand (the command is at the top of the file), it builds
-  and tests all four platforms and publishes nothing; do that once before a release that
-  changes platform-specific code of cojo_fast itself (`src/kernels.rs`, file reading), not
-  for every release. Both files are the templates of the port-tool skill.
+  and tests the Linux x86-64 binary and the Apptainer image and publishes nothing. No
+  workflow here runs on macOS, Windows or Linux arm64: the code that differs by platform
+  (`src/kernels.rs`) has its portable path tested on Linux x86-64, the shared routines are
+  tested on all four platforms in fast_core, and `cargo check --target` covers the rest.
+  Both files are the templates of the port-tool skill.
 * **Releasing.** A release is made by merging a pull request: raise `version` in
   `Cargo.toml` and write `docs/releases/vX.Y.Z.md` (what changed, and any result that
   changes) in it. A new version without its notes fails the pull request. When it is merged,
