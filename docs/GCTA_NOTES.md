@@ -309,6 +309,11 @@ GCTA does, and the log says how many rows were skipped for that reason. A row wh
 N is missing is skipped in both modes. A row that ends after the p field is skipped in both
 modes too, since its N is missing.
 
-How often: 1 of the 145 bundled runs (`ma_na_mix`). The public validation has not been
-counted yet; its tables are the GWAS Catalog's and the eQTL Catalogue's, where a row with
-an effect and without a p-value is not expected.
+How often: 1 of the 145 bundled runs (`ma_na_mix`). It is not counted on the public runs of
+the validation, whose tables are the GWAS Catalog's and the eQTL Catalogue's, where a row
+with an effect and without a p-value is not expected. On 1,200 damaged variants of the
+bundled summary statistics (`validation/check_missing_p.py`) the exact mode is the one of
+version 2.1.0 in every file, `--missing-p skip` is that version's default, and keeping the
+rows is the run with their p filled in ([VALIDATION.md](VALIDATION.md#the-two-modes-compared)).
+
+Since version 2.2.0. Versions 2.0.0 and 2.1.0 skip the row in both modes.
