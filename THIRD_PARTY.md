@@ -94,11 +94,49 @@ https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html.
 
 ## DCDFLIB
 
-fast_core's `fast_dcdflib` (which was `src/stat.rs` here) repeats the routines `cumchi`, `cumgam`, `gratio`, `erf1` and `erfc1` of DCDFLIB
+fast_core's `fast_dcdflib` (which was `src/stat.rs` here) repeats the routines `cumchi`, `cumgam`, `gratio`, `erf1`, `erfc1` and `exparg` of DCDFLIB
 (Barry W. Brown, James Lovato, Kathy Russell; Department of Biomathematics, The University of
 Texas M.D. Anderson Cancer Center), in the C translation that GCTA ships. DCDFLIB is in the
 public domain. Its routines for the incomplete gamma function are by Armon H. Morris Jr.,
 Naval Surface Weapons Center, Dahlgren, Virginia.
+
+## fast_core
+
+Three crates of [fast_core](https://github.com/fast-genetics/fast_core)
+(GPL-3.0-or-later), pinned by tag in `Cargo.toml` (v0.7.0), are compiled into cojo_fast:
+`fast_dcdflib` (the chi-square p-value, above), `fast_libm` (the `exp` that `fast_dcdflib`
+calls) and `fast_tabix` (the table reader). The notices of what they follow are below and in
+the `THIRD_PARTY.md` of fast_core at that tag, which also covers the parts of fast_core that
+cojo_fast does not use.
+
+## The GNU C Library (glibc)
+
+fast_core's `fast_libm` reimplements, operation for operation, `exp` of glibc 2.39 as GCC
+built it for x86-64 with FMA, so that every platform gives the same bits. It follows
+`sysdeps/ieee754/dbl-64/e_exp.c`, `e_exp_data.c` (the tables) and `math_config.h`, which were
+written by Szabolcs Nagy of Arm. These files are
+
+    Copyright (C) 2018-2024 Free Software Foundation, Inc.
+
+and part of the GNU C Library, distributed under the GNU Lesser General Public License,
+version 2.1 or later (https://www.gnu.org/licenses/). Section 3 of that licence allows a
+copy to be placed under the GNU General Public License, version 2 or later, which is what
+`fast_libm` does: it is under the GPL, version 3 or later, like cojo_fast. The places
+where GCC fused a multiplication into an addition when it built glibc's FMA variant were read
+from the machine code of Ubuntu 24.04's `libm.so.6` (package version 2.39-0ubuntu8.12).
+
+`fast_libm` holds more of glibc's maths functions (`log`, `pow`, `sin` and others, some of
+them from Sun's fdlibm). cojo_fast calls none of them; their notices are in the
+`THIRD_PARTY.md` of fast_core.
+
+## tabix and BGZF
+
+fast_core's `fast_tabix` (which was `src/tabix.rs` and `src/pread.rs` here) reads the BGZF
+and `.tbi` formats as specified in the SAM/tabix specifications of the GA4GH
+(https://samtools.github.io/hts-specs/). It follows no code of htslib or tabix. Its answer
+key is 4,000 windows as tabix of htslib 1.19 (MIT/Expat) prints them, and the `.bgz` and
+`.tbi` files of that key were made by the same version. The decompression is done by the
+`flate2` crate (below).
 
 ## Rust crates
 

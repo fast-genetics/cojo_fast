@@ -29,7 +29,7 @@ The other ways through cojo_fast, each compared with the same GCTA results:
 | No search shortcuts (`COJO_FAST_EXHAUSTIVE=1`) | 4,600 | **0** |
 | The code path without AVX2 (`COJO_FAST_PORTABLE=1`) | 4,600 | **0** |
 | Every selection step and its p-value at 17 digits, against a program built from GCTA's source | 4,348 | **0** |
-| The 145 bundled cases (`cargo test`), on Linux x86-64, Linux arm64, macOS arm64 and Windows x86-64 | 145 each | **0** |
+| The 145 bundled cases (`cargo test`): Linux x86-64; Linux arm64, macOS arm64 and Windows x86-64 up to version 2.2.0, the last version run there ([the platforms](#the-platforms)) | 145 each | **0** |
 
 ## What is compared
 
@@ -60,7 +60,8 @@ there, or is not a result:
 Linux x86-64 is the reference platform: GCTA's released executable runs there, and all
 comparisons with GCTA above were made there. cojo_fast also builds from source on Linux
 arm64, macOS on Apple silicon and Windows x86-64 (no binary is released for them after
-version 2.2.0), and these are compared with the reference results.
+version 2.2.0), and these are compared with the reference results. How far that was run
+is stated below: on all four platforms up to version 2.2.0, and not since.
 
 | Output | Rule on Linux arm64, macOS arm64 and Windows x86-64 |
 |---|---|
@@ -68,19 +69,41 @@ version 2.2.0), and these are compared with the reference results.
 | Every number of every file (`freq`, `freq_geno`, `b`, `se`, `p`, `n`, `bJ`, `bJ_se`, `pJ`, `LD_r`, `bC`, `bC_se`, `pC`, the LD matrix) | identical |
 
 Nothing in cojo_fast needs a tolerance: the sums over genotypes are in a fixed order (the
-AVX2 path and the portable path give the same bits, and both are tested against each other
-on every platform), and the sparse factorisation is integer bookkeeping plus the same
-additions and multiplications everywhere. `exp()` in the p-values is glibc's (2.28 and
+AVX2 path and the portable path give the same bits, and both give GCTA's bytes in the tests
+on Linux x86-64, see below), and the sparse factorisation is integer bookkeeping plus the
+same additions and multiplications everywhere. `exp()` in the p-values is glibc's (2.28 and
 newer), carried in fast_core, where GCTA calls the C library of its machine. Two C libraries
 can differ in the last bit of `exp()`; in a p-value printed with 6 digits that is visible
 about once in a hundred million values, so GCTA on another C library can differ from
-cojo_fast there. Up to version 2.2.0 every release ran the 145 bundled cases on each of the
-four platforms, and every file had the bytes of the Linux x86-64 result. Later releases are built
-and tested on Linux x86-64 only, and no workflow of this repository runs on the other three:
-the portable path of the sums is tested on Linux x86-64, and the routines shared with the
-other tools are tested on all four in fast_core before each of its releases. Fifteen of those
-cases are a sample of the public validation (three coronary artery disease loci with the
-1000 Genomes panel of 633 Europeans, five option sets each; `tests/make_real_data.sh`).
+cojo_fast there. Fifteen of the 145 bundled cases are a sample of the public validation
+(three coronary artery disease loci with the 1000 Genomes panel of 633 Europeans, five option
+sets each; `tests/make_real_data.sh`).
+
+What was run on the other three platforms, and what was not:
+
+* **Run on all four platforms, up to version 2.2.0.** The release workflow of version 2.2.0
+  ran the 145 bundled cases (`cargo test`) and `selftest` on each of the four platforms, and
+  every file had the bytes of the Linux x86-64 result. That is the last run on Linux arm64,
+  macOS and Windows: results there are identical for version 2.2.0 and are not shown again
+  for later versions.
+* **Since then, only compiled.** The releases after 2.2.0 are built and tested on Linux
+  x86-64 only, and no workflow of this repository runs on the other three platforms (the
+  organisation stopped such runs, fast-genetics/skills, issue 26). For them the code is
+  checked with `cargo check --release --tests --target aarch64-apple-darwin` (and
+  `x86_64-pc-windows-msvc`, `aarch64-unknown-linux-gnu`), as [AGENTS.md](../AGENTS.md) asks
+  before a push. That finds code that does not compile there and runs none of it. It is
+  weaker than running the tests there: a build that compiles can still give other bits. A
+  contributor runs the check, no workflow does, and no result of it is stored here.
+* **What is tested on Linux x86-64 for them.** The code of this repository that differs by
+  platform is `src/kernels.rs`: AVX2 sums on x86-64, a portable path elsewhere. The portable
+  path is run on Linux x86-64 behind a switch (`COJO_FAST_PORTABLE=1`): by `cargo test` on
+  every third of the bundled cases, and on the 4,600 single runs of the validation (table
+  above).
+* **What is tested on all four platforms.** The routines shared with the other tools
+  (the chi-square p-value, glibc's `exp`, the tabix reader), in fast_core before each of its
+  releases.
+* **On your machine.** `selftest` and `cargo test --release` check a build where it is
+  made.
 
 ## The original
 

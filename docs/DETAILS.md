@@ -56,7 +56,8 @@ A run counts as agreeing only if `.jma.cojo`, `.ldr.cojo`, `.cma.cojo`, `.given.
 `.badsnps` and `.freq.badsnps` are the files GCTA wrote, byte for byte, and both programs
 end with the same status and error message. This is asked of the exact mode (`--exact`) on
 Linux x86-64; the builds for Linux arm64, macOS and Windows are compared with the Linux
-x86-64 results and give the same bytes ([VALIDATION.md](VALIDATION.md#the-platforms)).
+x86-64 results and gave the same bytes up to version 2.2.0, the last version run there
+([VALIDATION.md](VALIDATION.md#the-platforms)).
 
 There are three exceptions, all places where GCTA's own output is not defined or is not a
 result:
@@ -88,7 +89,8 @@ comparison with GCTA is made on Linux x86-64 with glibc 2.39, and cojo_fast carr
 library's `exp`, so it gives the same p-values on every platform (until version 2.0.0 it
 called the system's `exp`, which can differ in the last bit; that reaches a file only if it
 changes the sixth printed digit of a p-value or a comparison with the threshold). In the
-145 bundled cases it does not, and the files are the same on all four platforms. None of
+145 bundled cases it does not, and the files were the same on all four platforms up to
+version 2.2.0, the last version run on all four. None of
 these parts is in the organisation's shared library yet
 ([fast-genetics/skills, issue 19](https://github.com/fast-genetics/skills/issues/19));
 the panel and table readers and the p-value are to move there.

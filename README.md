@@ -45,20 +45,25 @@ git clone https://github.com/fast-genetics/cojo_fast && cd cojo_fast
 cargo build --release && target/release/cojo_fast selftest
 ```
 
-| System | Against the reference |
+| System | Results |
 |---|---|
-| Linux, arm64 | identical |
-| macOS, Apple silicon | identical |
-| Windows, x86-64 | identical |
+| Linux, arm64 | identical, up to version 2.2.0 (the last version run on this system) |
+| macOS, Apple silicon | identical, up to version 2.2.0 (the last version run on this system) |
+| Windows, x86-64 | identical, up to version 2.2.0 (the last version run on this system) |
 
-`selftest` checks the build on your machine and says what it checked. No binary is released
-for these three systems: what the results rest on across systems is tested on all four in
-[fast_core](https://github.com/fast-genetics/fast_core) before each of its releases, and the
-145 bundled cases gave the same bytes on all four up to version 2.2.0, whose releases also
-hold binaries for Linux arm64, macOS and Windows. Containers:
-`docker run ghcr.io/fast-genetics/cojo_fast:latest` (or
-`apptainer pull docker://ghcr.io/fast-genetics/cojo_fast:latest`), and from the next
-release on the Apptainer image `cojo_fast-X.Y.Z-x86_64.sif` on the release page.
+Identical means that the 145 bundled cases gave the same bytes as on the reference platform
+when the release workflow of version 2.2.0 ran them there. Later versions are built and
+tested on Linux x86-64 only, and no workflow of this repository runs on the other three
+systems: for them the code is only compile-checked (`cargo check --target`), which is weaker
+than running the tests there ([docs/VALIDATION.md](docs/VALIDATION.md#the-platforms)). What
+the results rest on across systems is tested on all four in
+[fast_core](https://github.com/fast-genetics/fast_core) before each of its releases.
+`selftest` checks the build on your machine and says what it checked.
+
+The releases up to 2.2.0 also hold binaries for Linux arm64, macOS and Windows; later
+releases hold none. Containers: `docker run ghcr.io/fast-genetics/cojo_fast:latest` (or
+`apptainer pull docker://ghcr.io/fast-genetics/cojo_fast:latest`), and, from version 2.2.1
+on, the Apptainer image `cojo_fast-X.Y.Z-x86_64.sif` on the release page.
 
 ## Quick start
 
@@ -89,10 +94,11 @@ results exactly, errors included, for reproducing an existing analysis.
 undefined (they change from one GCTA run to the next); everything else in them is identical.
 
 The comparison is of the exact mode (`--exact`) on Linux x86-64, the reference platform.
-The binaries for the other three platforms give the same bytes on the bundled cases, which
-include three real loci of the public validation. All of it runs on public data (1000
-Genomes 30x, GTEx v8 from the eQTL Catalogue, four GWAS from the GWAS Catalog) and can be
-repeated by anyone with the scripts in [`validation/`](validation). Details:
+The builds for the other three platforms gave the same bytes on the bundled cases (version
+2.2.0, the last version run there), which include three real loci of the public validation.
+All of it runs on public data
+(1000 Genomes 30x, GTEx v8 from the eQTL Catalogue, four GWAS from the GWAS Catalog) and can
+be repeated by anyone with the scripts in [`validation/`](validation). Details:
 [docs/VALIDATION.md](docs/VALIDATION.md).
 
 <a name="errors-that-are-fixed"></a>
@@ -259,7 +265,8 @@ locus takes GCTA 2 to 10 seconds; for a handful of those, GCTA is fine.
   backward selection reads matrices of the wrong size after the first removal, so it has
   no defined result to reproduce). The others can be proposed as additions.
 * The comparison with GCTA itself was made on Linux x86-64, where GCTA's released
-  executable runs. The other platforms are compared with the Linux results.
+  executable runs. The other platforms are compared with the Linux results (last run:
+  version 2.2.0).
 * Memory: the genotypes of the variants of a run, 2 bits per person and variant, plus one
   number per selected SNP and variant in its window. A whole chromosome of 700,000 variants
   with 633 people needs 1 GB.
@@ -273,7 +280,7 @@ locus takes GCTA 2 to 10 seconds; for a handful of those, GCTA is fine.
 | Original | The COJO module of [GCTA](https://yanglab.westlake.edu.cn/software/gcta/) 1.95.4, by Jian Yang and colleagues |
 | Licence of the original | GPL-3.0 (source), MIT notice in the archive of the executable |
 | What was ported | `src/cojo.rs`, `src/run.rs` and `src/panel.rs` are ports of GCTA's source (`main/joint_meta.cpp` and what it needs from `main/data.cpp` and `main/StatFunc.cpp`). Nothing was written from the paper alone |
-| Other code followed | Eigen 3.4.0 (MPL 2.0): parts of the sparse LDLT in `src/sparse.rs`, whose ordering routine is a port of CSparse's `cs_amd` (Timothy Davis, LGPL 2.1 or later). DCDFLIB (public domain): the chi-square p-value, now in [fast_core](https://github.com/fast-genetics/fast_core) (notices in [THIRD_PARTY.md](THIRD_PARTY.md)) |
+| Other code followed | Eigen 3.4.0 (MPL 2.0): parts of the sparse LDLT in `src/sparse.rs`, whose ordering routine is a port of CSparse's `cs_amd` (Timothy Davis, LGPL 2.1 or later). DCDFLIB (public domain): the chi-square p-value, now in [fast_core](https://github.com/fast-genetics/fast_core). The GNU C Library (LGPL 2.1 or later): the `exp` inside that p-value, which `fast_libm` of fast_core reimplements. Notices in [THIRD_PARTY.md](THIRD_PARTY.md) |
 | Licence of cojo_fast | GPL-3.0-or-later |
 
 The method is COJO by Jian Yang and colleagues; please cite their papers, not this

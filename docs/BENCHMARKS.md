@@ -20,7 +20,8 @@ Every number here was measured on public data and can be repeated with
   (CIFS), which is why the wall times of the runs on that panel are several times their CPU
   times.
 * **Runs at once.** Three runs went side by side on the four cores, one per core, and the
-  fourth core was left free.
+  fourth core was left free. The one exception is the table of the whole validation below:
+  there GCTA ran up to four at a time, and no core was left free when four ran together.
 * **The files.** The timings of every run are in [`docs/results/bench/`](results/bench)
   (`window.tsv`, `signals.tsv`, `panel.tsv`, `hard.tsv`, `chrom.tsv`, `regions.tsv`,
   `batch_timings.tsv`), and the tables below are made from them:
@@ -41,8 +42,14 @@ Every number here was measured on public data and can be repeated with
 
 The 4,600 single runs of the validation ([VALIDATION.md](VALIDATION.md)) were timed too,
 with the runner of the validation (`validation/run_jobs.py`, CPU time of the child process).
-GCTA ran two to four at a time, cojo_fast one at a time. The 222 runs in which GCTA stops
-with an error are included; both programs stop there.
+The 222 runs in which GCTA stops with an error are included; both programs stop there.
+
+**Runs at once in this table.** GCTA ran two to four at a time on the four cores, cojo_fast
+one at a time. The GCTA times of this table (CPU and wall) were therefore made with up to
+four runs at once, and when four ran together no core was left free, unlike in the other
+timings on this page. Such CPU times can be somewhat higher than the same runs would take
+alone, so the ratios in this table can be somewhat larger than for runs made alone. How
+much was not measured.
 
 | Panel | Runs | GCTA CPU s | cojo_fast `--exact` CPU s | ratio | cojo_fast default CPU s | ratio |
 |---|---:|---:|---:|---:|---:|---:|
