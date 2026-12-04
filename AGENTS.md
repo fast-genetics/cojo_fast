@@ -14,9 +14,10 @@ chmod +x cojo_fast && ./cojo_fast selftest     # Linux x86-64, glibc 2.17 or new
 Other platforms (Linux arm64, macOS on M chips, Windows): no binary is released after
 version 2.2.0; build from source with `cargo build --release` (a Rust toolchain is all it
 needs) and run `target/release/cojo_fast selftest`. Linux x86-64 is the reference platform;
-the others write the same bytes on the bundled cases. Containers:
+the others wrote the same bytes on the bundled cases up to version 2.2.0, the last version
+run there (later versions are only compile-checked for them). Containers:
 `ghcr.io/fast-genetics/cojo_fast:X.Y.Z` (Docker; `apptainer pull docker://...` works too)
-and, from the release after 2.2.0 on, `cojo_fast-X.Y.Z-x86_64.sif` on the release page.
+and, from version 2.2.1 on, `cojo_fast-X.Y.Z-x86_64.sif` on the release page.
 
 ## Pick the mode
 
@@ -189,10 +190,14 @@ cargo test --release      # about three minutes
 | [fast_core](https://github.com/fast-genetics/fast_core), pinned by tag in `Cargo.toml` | the chi-square tail of DCDFLIB as GCTA calls it, with glibc's `exp` (`fast_dcdflib`, `fast_libm`); tabix-indexed tables and file reads at an offset (`fast_tabix`); each with its own answer key |
 | `src/batch.rs` | `cojo_fast batch`: many runs on one panel |
 | `src/cli.rs`, `src/main.rs` | options and help texts; `selftest` |
+| `src/prof.rs` | where the time goes: cumulative wall time per phase of a run (loading the panel, reading and parsing the summary statistics, genotypes, frequencies, variances, covariances, factorising and inverting B, the conditional results, formatting the output), summed over threads, printed to stderr at the end of a run when the environment variable `COJO_FAST_PROFILE` is set. It only measures |
 | `tests/make_golden.py`, `tests/make_test_data.py`, `tests/make_real_data.sh` | make the bundled cases: GCTA's stored results (needs GCTA 1.95.4), the synthetic data, and three real loci cut from public data |
 | `validation/` | `run_public.sh` (the whole public validation, part by part), job lists, the runner and the comparison against stock GCTA; `validation/bench/` the benchmarks; `validation/oracle/` a reference program built from GCTA's source |
 | `container/` | `Dockerfile` and `cojo_fast.def` (built from source), `original/` (GCTA 1.95.4) |
+| `examples/` | a worked example on the bundled data, and `expected/`, the stored output of GCTA 1.95.4 for the bundled cases it runs |
 | `docs/` | `VALIDATION.md`, `BENCHMARKS.md`, `GCTA_NOTES.md` (what was learned about GCTA), `DETAILS.md`, charts in `img/` |
+| `docs/releases/` | one file per release, `vX.Y.Z.md`: what changed and any result that changes. A new version in `Cargo.toml` needs its file, or the pull request fails (see "Releasing") |
+| `docs/results/` | the stored results that the documents quote: `bench/` (the timings of every benchmark run, and `usage_*.tsv.gz`, CPU time and memory sampled during each run), `check_pieces_21_loci.tsv` and `freq_allele_check.tsv` (the checks in `VALIDATION.md`) |
 
 ## Rules for a change
 
