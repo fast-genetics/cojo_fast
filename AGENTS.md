@@ -230,8 +230,7 @@ cargo test --release      # about three minutes
   one architecture can run without a portable path beside it. Check the other targets before
   pushing: `cargo check --release --tests --target aarch64-apple-darwin` (and
   `x86_64-pc-windows-msvc`, `aarch64-unknown-linux-gnu`), after `rustup target add`.
-* **CI minutes are limited** (2,000 a month while the repository is private; a macOS minute
-  counts ten times, a Windows minute twice). `ci.yml` runs on Linux only, once per pull
+* **CI minutes:** no budget; keep runs short all the same. `ci.yml` runs on Linux only, once per pull
   request and on main. `release.yml` builds and tests the Linux x86-64 binary when a new
   version reaches main. Started by hand (the command is at the top of the file), it builds
   and tests the Linux x86-64 binary and the Apptainer image and publishes nothing. No
@@ -263,7 +262,7 @@ cargo test --release      # about three minutes
 
 ## What must never be written here
 
-This repository is public, or will be made public with its whole history at once: every
+This repository is public, with its whole history: every
 commit of every branch, commit messages, branch names, release files, container images, CI
 logs, and the text of issues, pull requests and their comments. A session that has worked on
 a cluster or with private data knows things that must not arrive here. Before every commit,
