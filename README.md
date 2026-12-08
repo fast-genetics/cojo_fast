@@ -307,9 +307,7 @@ COJO is the work of Jian Yang and colleagues. Please cite their papers:
   trait analysis](https://doi.org/10.1016/j.ajhg.2010.11.011). *American Journal of Human
   Genetics* 88:76-82.
 
-In your methods, also say that you used cojo_fast, which version, and whether you ran it
-with `--exact`. A sentence to copy; change the version to the one you ran
-(`cojo_fast --version`).
+A sentence to copy if you have used cojo_fast:
 
 **With `--exact`:**
 
