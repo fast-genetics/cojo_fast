@@ -4,6 +4,28 @@
 GWAS summary statistics) and writes the files GCTA 1.95.4 writes, much faster. Use it when
 many loci, traits or genes have to be analysed; for a handful, GCTA itself is fine.
 
+## What of the original is here, and what is not
+
+cojo_fast is not all of GCTA. It covers COJO, the conditional and joint analysis of summary
+statistics, as GCTA 1.95.4 runs it.
+
+| Here | As |
+|---|---|
+| `--cojo-slct`, `--cojo-top-SNPs`, `--cojo-joint`, `--cojo-cond`, with GCTA's options for them (`--cojo-p`, `--cojo-wind`, `--cojo-collinear`, `--diff-freq`, `--extract`, `--chr` and the like) | GCTA's own command line |
+| Many runs on one panel, from `.ma` files or from windows of tabix-indexed tables | `batch` |
+
+| Not here | Why |
+|---|---|
+| `--cojo-sblup` | another method, with a result of its own to validate |
+| The rest of GCTA (GREML, the GRM, fastGWA and so on) | other programs under one name |
+| `--mbfile`, dosage and BGEN panels | other readers, each with its own cases to build; panels of COJO are almost always PLINK1 filesets |
+| `--cojo-backward` | GCTA's backward selection reads matrices of the wrong size after the first removal, so it has no defined result to reproduce |
+
+To have a part added, look first whether it is listed here, then propose it in an issue of
+[fast-genetics/skills](https://github.com/fast-genetics/skills/issues) that names this tool: a part
+of GCTA is added to this tool, not made as a new one. The method is the
+[`extend-tool` skill](https://github.com/fast-genetics/skills/blob/main/plugins/fast-genetics/skills/extend-tool/SKILL.md).
+
 ## Get it
 
 ```bash
