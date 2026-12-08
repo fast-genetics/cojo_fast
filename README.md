@@ -21,6 +21,8 @@ GCTA writes. Replace `gcta64` by `cojo_fast` in your command and nothing else ch
 For a handful of loci, GCTA is fine: a run takes it seconds to minutes. This tool is for
 thousands of loci or genes, and for the loci with hundreds of signals that take GCTA an hour.
 
+It covers COJO, not the rest of GCTA: [what is here and what is not](AGENTS.md#what-of-the-original-is-here-and-what-is-not).
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/speedup-dark.svg">
   <img alt="CPU time of GCTA 1.95.4 against cojo_fast: 300 GWAS loci 89 minutes against 82 seconds, the same loci in one batch call 59 seconds, twelve hard cases 13 minutes against 20 seconds" src="docs/img/speedup-light.svg" width="760">
