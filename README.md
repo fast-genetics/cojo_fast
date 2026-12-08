@@ -285,15 +285,6 @@ locus takes GCTA 2 to 10 seconds; for a handful of those, GCTA is fine.
 | Other code followed | Eigen 3.4.0 (MPL 2.0): parts of the sparse LDLT in `src/sparse.rs`, whose ordering routine is a port of CSparse's `cs_amd` (Timothy Davis, LGPL 2.1 or later). DCDFLIB (public domain): the chi-square p-value, now in [fast_core](https://github.com/fast-genetics/fast_core). The GNU C Library (LGPL 2.1 or later): the `exp` inside that p-value, which `fast_libm` of fast_core reimplements. Notices in [THIRD_PARTY.md](THIRD_PARTY.md) |
 | Licence of cojo_fast | GPL-3.0-or-later |
 
-The method is COJO by Jian Yang and colleagues; please cite their papers, not this
-repository:
-
-* Yang J, Ferreira T, Morris AP, Medland SE, et al. (2012). Conditional and joint
-  multiple-SNP analysis of GWAS summary statistics identifies additional variants
-  influencing complex traits. *Nature Genetics* 44:369-375.
-* Yang J, Lee SH, Goddard ME, Visscher PM (2011). GCTA: a tool for genome-wide complex
-  trait analysis. *American Journal of Human Genetics* 88:76-82.
-
 ## More
 
 - [AGENTS.md](AGENTS.md): every command and option, compact, for people, scripts and AI agents, and how to work on this repository
@@ -304,3 +295,24 @@ repository:
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to report a result that differs from the original, and how to contribute
 
 Written by Claude (Anthropic's AI model) under the direction of nickhir.
+
+## How to cite
+
+COJO is the work of Jian Yang and colleagues. Please cite their papers:
+
+* Yang J, Ferreira T, Morris AP, Medland SE, et al. (2012). [Conditional and joint
+  multiple-SNP analysis of GWAS summary statistics identifies additional variants
+  influencing complex traits](https://doi.org/10.1038/ng.2213). *Nature Genetics* 44:369-375.
+* Yang J, Lee SH, Goddard ME, Visscher PM (2011). [GCTA: a tool for genome-wide complex
+  trait analysis](https://doi.org/10.1016/j.ajhg.2010.11.011). *American Journal of Human
+  Genetics* 88:76-82.
+
+A sentence to copy if you have used cojo_fast:
+
+**With `--exact`:**
+
+> Conditional and joint analysis was performed with GCTA-COJO ([Yang et al., 2012](https://doi.org/10.1038/ng.2213); [Yang et al., 2011](https://doi.org/10.1016/j.ajhg.2010.11.011)) using cojo_fast v2.2.1, a reimplementation of the COJO module of GCTA 1.95.4 that, run with `--exact` as here, reproduces GCTA's output files exactly.
+
+**Without `--exact` (the default mode):**
+
+> Conditional and joint analysis was performed with GCTA-COJO ([Yang et al., 2012](https://doi.org/10.1038/ng.2213); [Yang et al., 2011](https://doi.org/10.1016/j.ajhg.2010.11.011)) using cojo_fast v2.2.1, a reimplementation of the COJO module of GCTA 1.95.4 that, in the default mode used here, gives GCTA's results apart from three documented corrections: ties between conditional p-values of 0 are broken by the larger chi-square, each conditional result is printed next to its own SNP, and rows without a p-value are kept when b, se and N are given.
