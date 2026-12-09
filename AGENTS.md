@@ -223,11 +223,16 @@ cargo test --release      # about three minutes
 
 ## Rules for a change
 
-* A change to anything that affects results (the first six rows of the table, and the tag of
-  fast_core) comes with the
+* A change to anything that affects results (the first six rows of the table) comes with the
   validation rerun: the bundled cases, and the comparison with stock GCTA on public data
   ([docs/VALIDATION.md](docs/VALIDATION.md)). `--exact` must keep writing GCTA's files byte for
   byte.
+* **Raising the tag of a shared crate** (`fast_core`) is not a change to a code path that affects
+  results: a released routine there never changes a bit, and that repository's CI holds it
+  to that. It comes with the bundled key (`cargo test --release`), which CI runs on the pull request, and
+  with nothing more; the public campaign is for changes to the code of this repository.
+  The pull request is opened by the crate's release, and says whether a routine used here
+  was rewritten: then see [CONTRIBUTING.md, "Raising a pin"](https://github.com/fast-genetics/skills/blob/main/CONTRIBUTING.md#raising-a-pin).
 * The order of floating-point operations is part of the result. Do not reorder a sum, replace
   a division by a multiplication, or let the compiler fuse a multiply and an add.
 * **The shared library.** A routine of GCTA's surroundings (DCDFLIB, the C library, tabix)
