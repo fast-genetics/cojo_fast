@@ -22,7 +22,26 @@ in both modes. Where GCTA's output is not defined (memory
 that was never written, point 1), cojo_fast says so in its log and writes the values GCTA
 evidently means to write.
 
+## What is reported to GCTA's maintainers
+
+Each point below has a line **Upstream:** that says whether it is reported as an issue in
+GCTA's repository, by the organisation's rule (`port-tool`, step 7, "Reporting an error to
+the original"): an error is reported when it gives a wrong number or selection without a stop
+or a telling warning on input reachable through documented options, or when a documented
+feature cannot run at all. `report` means that it meets the rule and is not filed yet;
+`reported: <link>` that it is.
+
+Checked on 10 December 2026: commit `21a0151` is still the head of GCTA's default branch
+(`main/joint_meta.cpp` was last changed in December 2022), so every point is in the current
+source; and none of the nine issues of <https://github.com/JianYang-Lab/GCTA/issues> is about
+COJO.
+
+Marked `report`, in the order in which they are to be sent: point 2, point 5, point 1.
+
 ## 1. `.cma.cojo` is not usable after `--cojo-top-SNPs` or `--cojo-p` above 0.001
+
+**Upstream:** report. Three columns of an output file hold other numbers than their headers
+say, without a warning, in every run with a documented option (`--cojo-top-SNPs`).
 
 In these two modes the last three columns of `.cma.cojo` (bC, bC_se, pC) do not hold
 conditional results. The first rows hold the joint estimates of the selected SNPs (the
@@ -57,6 +76,9 @@ cojo_fast: writes the conditional results given the selected SNPs, and a note in
 Only the first ten columns of this file can be compared with GCTA.
 
 ## 2. `.cma.cojo` rows are shifted after a SNP is dropped in the last round
+
+**Upstream:** report. Conditional results are printed next to another SNP, without a warning,
+with the default options.
 
 In the plain `--cojo-slct` the conditional results are computed for all remaining SNPs at
 the start of each round. When the best candidate fails the collinearity test, GCTA removes
@@ -107,6 +129,9 @@ region), see [VALIDATION.md](VALIDATION.md#the-two-modes-compared).
 
 ## 3. `--cojo-backward` gives wrong results
 
+**Upstream:** not reported: the option is not documented (it is in the source and absent from
+GCTA's documentation page), so no user is led to it.
+
 ```bash
 cd tests/data
 gcta64 --bfile panel --cojo-file gwas.ma --cojo-joint    --extract joint.txt --out joint
@@ -134,11 +159,17 @@ cojo_fast: the option is not ported and stops with a message.
 
 ## 4. `--cojo-actual-geno` does nothing
 
+**Upstream:** not reported: behaviour the original states (the run prints that the option is
+deprecated).
+
 `main/option.cpp`, lines 881-883: the flag sets `massoc_actual_geno_flag = false` and prints
 "--cojo-actual-geno is deprecated currently." The run is the ordinary one. cojo_fast accepts
 the option and does the same.
 
 ## 5. When p-values underflow, the first SNP in the file wins, not the strongest
+
+**Upstream:** report. Other SNPs are selected than the method selects, without a warning, at
+the strongest loci of a large study.
 
 A conditional chi-square above about 1,417 (|z| above 37.6) has a p-value below the
 smallest double and is stored as exactly 0. `slct_entry` picks the SNP with the smallest
@@ -162,6 +193,10 @@ loci of the LDL cholesterol and triglyceride GWAS (LDLR, SORT1, APOB, LPL, APOA5
 eQTL region, see [VALIDATION.md](VALIDATION.md#the-two-modes-compared).
 
 ## 6. How the summary statistics file is read
+
+**Upstream:** not reported: every item is what GCTA does with a file that is not in the
+format its documentation asks for (a missing value, a standard error of 0, an empty line, a
+SNP twice, no line break at the end), or is intended.
 
 `read_metafile` reads the file with C++ stream extraction, with these consequences, all
 reproduced by cojo_fast:
@@ -189,6 +224,9 @@ reproduced by cojo_fast:
 
 ## 7. How the panel is read
 
+**Upstream:** not reported: no wrong result of COJO on a panel sorted by chromosome (the
+variants that are not read come after the autosomes), and time is not an error.
+
 * The chromosome in the variant file must be an integer. At the first line where it is not
   (`X`, `chr1`), GCTA stops reading the file without a message and continues with the
   variants read so far (`read_bimfile`, main/data.cpp line 158).
@@ -214,6 +252,8 @@ stop with the same messages. They differ in the layout of `.freq.badsnps`:
 
 ## 9. Options are checked twice, and the panel is filtered before anything else
 
+**Upstream:** not reported: stops on a malformed command line.
+
 GCTA 1.9x first hands the command line to a newer front end (`src/main.cpp`, `src/Geno.cpp`
 and others), which looks at some options, and then to the older parser (`main/option.cpp`),
 which runs the analysis. For COJO this means:
@@ -238,6 +278,11 @@ cojo_fast gives the same messages in these cases (bundled cases `maf_*`, `maxmaf
 not exist) both programs stop, with different wording.
 
 ## 10. Memory that was never written
+
+**Upstream:** not reported. The first case has no observed wrong result (what GCTA does
+there depends on its memory, and no run of the validation reached it); the second needs a
+file without a single usable row; in the third the output shows that the run failed
+(`nan` in every row), which is not a silent wrong result.
 
 Three places read memory that was never written; GCTA's result there depends on what the
 memory happens to hold. cojo_fast stops with a message in the first two cases. In the third
@@ -276,6 +321,9 @@ with a message where it is not.
     instance with `--maf`) gives a defined run in both programs.
 
 ## 11. A row is skipped for a missing p-value, although the p-value is not used
+
+**Upstream:** not reported: a choice of method (decided by the maintainer, below), not a slip
+of GCTA.
 
 `read_metafile` reads the seventh field of a row, p, into its text buffer and leaves the row
 out when the field is `NA` or `.`: the test it applies to b, se and N (point 6). The field is
