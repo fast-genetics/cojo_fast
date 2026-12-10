@@ -243,7 +243,9 @@ cargo test --release      # about three minutes
   select GCTA's; write to the log when it changed a result and name it in `not_as_gcta` of the
   batch table; add a test to `tests/golden.rs`; count on the public jobs how often it changes
   a result; describe it in `docs/GCTA_NOTES.md` with GCTA's source line and an example, and
-  in the README's folded section.
+  in the README's folded section. Every error written down in `docs/GCTA_NOTES.md`, corrected
+  or not, gets its **Upstream:** line there (report it to GCTA's maintainers or not, and why),
+  by the rule of the `port-tool` skill, step 7; no agent files a report on its own.
 * **Adding a speed-up** that changes no result: show that the bundled cases and the public
   jobs still give the same files. `COJO_FAST_EXHAUSTIVE=1` turns the search shortcuts off, so
   a shortcut can be checked against the full search.
