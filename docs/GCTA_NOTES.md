@@ -36,7 +36,7 @@ Checked on 10 December 2026: commit `21a0151` is still the head of GCTA's defaul
 source; and none of the nine issues of <https://github.com/JianYang-Lab/GCTA/issues> is about
 COJO.
 
-Marked `report`, in the order in which they are to be sent: point 2, point 5, point 1.
+Marked `report`, most severe first: point 2, point 5, point 1. All are filed at the same time.
 
 ## 1. `.cma.cojo` is not usable after `--cojo-top-SNPs` or `--cojo-p` above 0.001
 
