@@ -69,10 +69,13 @@ OUTPUT (PREFIX.*)
   PREFIX.jma.tsv         the selected SNPs of all jobs (GCTA's .jma.cojo columns after job_id)
   PREFIX.cma.tsv.gz      with --cma: the conditional results (.cma.cojo columns after job_id)
   PREFIX.ldr.tsv         with --ldr: LD between the selected SNPs (job_id, SNP1, SNP2, r)
-  --stock-files DIR      also write GCTA's own files per job: DIR/<job_id>.jma.cojo, ...
+  --stock-files DIR      also write GCTA's own files per job: DIR/<job_id>.jma.cojo, ... (a file
+                         that cannot be written makes the job an error)
   --write-ma DIR         save the COJO input built from a table: DIR/<job_id>.ma
   --digest               add the MD5 of every GCTA-format file to PREFIX.jobs.tsv
-  --resume               skip the jobs that PREFIX.jobs.tsv already lists and append
+  --resume               skip the jobs that PREFIX.jobs.tsv already lists and append; the combined
+                         files are first cut back to those jobs, so they equal an uninterrupted
+                         run's (a stopped batch of version 2.2.1 or older is refused)
 
   --threads N            jobs run in parallel (default 1); results do not depend on it
 
@@ -81,7 +84,8 @@ status in PREFIX.jobs.tsv: ok (n_selected tells whether any signal was selected)
 zero_p_choice (a different SNP selected among conditional p-values of 0), cma_aligned
 (the .cma.cojo rows GCTA shifts, aligned) and/or missing_p_kept (rows whose p is NA or .
 were kept; GCTA skips them); --exact turns the three corrections off.
-Exit status: 0 = all jobs ran, 1 = some jobs ended with an error, 2 = bad arguments.
+Exit status: 0 = all jobs ran, 1 = some jobs ended with an error, 2 = bad arguments, an output
+directory that cannot be written, or a batch that --resume cannot continue.
 ";
 
 #[derive(Clone)]
@@ -543,12 +547,37 @@ fn run_one(job: &Job, cfg: &Config, shared: &Shared, pre: Option<&PreRead>) -> D
         res = run_job(&base, &o, &ma, &ma_name, &mut log);
         Ok(())
     })();
-    let mut failed = false;
-    let mut status = "ok";
-    let mut message = String::from("-");
     if let Err(e) = outcome {
         res.error = Some(e);
     }
+    // GCTA's own files per job: a write that fails is an error of the job, never a silent gap
+    if let Some(d) = &cfg.stock_dir {
+        let out = &res.out;
+        let mut errs: Vec<String> = Vec::new();
+        let mut w = |ext: &str, t: &Option<String>| {
+            if let Some(s) = t {
+                if let Err(e) = write_stock(&format!("{}/{}.{}", d, job.id, ext), s.as_bytes()) {
+                    errs.push(e);
+                }
+            }
+        };
+        w("jma.cojo", &out.jma);
+        w("ldr.cojo", &out.ldr);
+        w("cma.cojo", &out.cma);
+        w("given.cojo", &out.given);
+        w("badsnps", &res.badsnps);
+        w("freq.badsnps", &res.freq_badsnps);
+        if let Err(e) = write_stock(&format!("{}/{}.log", d, job.id), (log.lines.join("\n") + "\n").as_bytes()) {
+            errs.push(e);
+        }
+        if res.error.is_none() && !errs.is_empty() {
+            let more = if errs.len() > 1 { format!(" ({} more files failed)", errs.len() - 1) } else { String::new() };
+            res.error = Some(format!("{}{}", errs[0], more));
+        }
+    }
+    let mut failed = false;
+    let mut status = "ok";
+    let mut message = String::from("-");
     if let Some(e) = &res.error {
         failed = true;
         status = "error";
@@ -594,20 +623,6 @@ fn run_one(job: &Job, cfg: &Config, shared: &Shared, pre: Option<&PreRead>) -> D
         );
     }
     row.push('\n');
-    if let Some(d) = &cfg.stock_dir {
-        let w = |ext: &str, t: &Option<String>| {
-            if let Some(s) = t {
-                let _ = crate::run::write_file(&format!("{}/{}.{}", d, job.id, ext), s.as_bytes());
-            }
-        };
-        w("jma.cojo", &out.jma);
-        w("ldr.cojo", &out.ldr);
-        w("cma.cojo", &out.cma);
-        w("given.cojo", &out.given);
-        w("badsnps", &res.badsnps);
-        w("freq.badsnps", &res.freq_badsnps);
-        let _ = crate::run::write_file(&format!("{}/{}.log", d, job.id), (log.lines.join("\n") + "\n").as_bytes());
-    }
     // combined tables: every data line prefixed with the job id
     let prefixed = |t: &Option<String>| -> String {
         let mut s = String::new();
@@ -636,6 +651,157 @@ fn run_one(job: &Job, cfg: &Config, shared: &Shared, pre: Option<&PreRead>) -> D
         }
     }
     Done { row, jma: prefixed(&out.jma), cma: if cfg.want_cma { prefixed(&out.cma) } else { String::new() }, ldr, failed }
+}
+
+/// One stock file of a job; the error names the file and the cause.
+fn write_stock(path: &str, bytes: &[u8]) -> Result<(), String> {
+    std::fs::write(path, bytes).map_err(|e| format!("cannot write the stock file [{}]: {}", path, e))
+}
+
+/// Stop before the first job if a directory for per-job files cannot be written.
+fn probe_dir(d: &str) -> Result<(), String> {
+    let p = format!("{}/.cojo_fast_probe_{}", d, std::process::id());
+    std::fs::write(&p, b"x").map_err(|e| format!("cannot write to {}: {}", d, e))?;
+    let _ = std::fs::remove_file(&p);
+    Ok(())
+}
+
+// ---- the combined files of a batch, and how they survive a stop ----
+//
+// Each chunk of jobs is written in this order, each part synced to disk before the next:
+// the rows of `PREFIX.jma.tsv`, one complete gzip member of `PREFIX.cma.tsv.gz`, the rows of
+// `PREFIX.ldr.tsv`, and last the rows of `PREFIX.jobs.tsv`. A job that is in the jobs table
+// therefore has all its rows in the other files. `--resume` cuts every file back to the jobs
+// that the jobs table lists (a torn last line, a torn gzip member and the rows of unlisted jobs
+// go), so after a stop and a resume the files equal those of an uninterrupted run.
+// `PREFIX.state` marks batches written this way; the batch of an older version has none.
+
+const STATE_TEXT: &[u8] = b"cojo_fast batch, combined files written chunk by chunk (version 2.2.2 and later)\n";
+
+static STEP: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Write and sync. Test hook: `COJO_FAST_TEST_ABORT_AT=n` aborts the process at the n-th write of the
+/// batch, with half of it written if `COJO_FAST_TEST_TEAR` is set.
+fn put(f: &mut File, bytes: &[u8]) -> Result<(), String> {
+    let step = STEP.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+    if let Some(n) = std::env::var("COJO_FAST_TEST_ABORT_AT").ok().and_then(|v| v.parse::<usize>().ok()) {
+        if n == step {
+            if std::env::var("COJO_FAST_TEST_TEAR").is_ok() {
+                let _ = f.write_all(&bytes[..bytes.len() / 2]);
+                let _ = f.sync_data();
+            }
+            std::process::abort();
+        }
+    }
+    let werr = |e: std::io::Error| format!("cannot write the output: {}", e);
+    f.write_all(bytes).map_err(werr)?;
+    f.sync_data().map_err(werr)
+}
+
+fn gzip_member(text: &[u8]) -> Result<Vec<u8>, String> {
+    let mut e = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::new(4));
+    e.write_all(text).map_err(|e| e.to_string())?;
+    e.finish().map_err(|e| e.to_string())
+}
+
+/// The rows of a table kept for the jobs in `done`: the header, and the complete lines whose first field is a done job.
+fn keep_rows(data: &[u8], done: &HashSet<String>, what: &str) -> Result<Vec<u8>, String> {
+    let mut lines = data.split_inclusive(|b| *b == b'\n');
+    let head = lines.next().filter(|l| l.ends_with(b"\n")).ok_or_else(|| format!("cannot resume: {} has no header line; run without --resume.", what))?;
+    let mut kept = head.to_vec();
+    for l in lines {
+        if l.ends_with(b"\n") {
+            let id = l.split(|b| *b == b'\t').next().unwrap_or(b"");
+            if done.contains(String::from_utf8_lossy(id).as_ref()) {
+                kept.extend_from_slice(l);
+            }
+        }
+    }
+    Ok(kept)
+}
+
+fn replace_file(path: &str, bytes: &[u8]) -> Result<(), String> {
+    let tmp = format!("{}.tmp", path);
+    let r = (|| -> std::io::Result<()> {
+        let mut f = File::create(&tmp)?;
+        f.write_all(bytes)?;
+        f.sync_all()?;
+        std::fs::rename(&tmp, path)
+    })();
+    r.map_err(|e| format!("cannot rewrite {}: {}", path, e))
+}
+
+/// All of a gzip file that can be decoded, and whether it decoded to the end without an error.
+fn gunzip_prefix(path: &str) -> Result<(Vec<u8>, bool), String> {
+    let raw = std::fs::read(path).map_err(|e| format!("cannot resume: cannot read {}: {}; run without --resume.", path, e))?;
+    let mut out = Vec::new();
+    let r = std::io::Read::read_to_end(&mut flate2::read::MultiGzDecoder::new(&raw[..]), &mut out);
+    Ok((out, r.is_ok()))
+}
+
+/// Cut the combined files back to the jobs listed in the jobs table; returns those jobs.
+fn recover(prefix: &str, want_cma: bool, want_ldr: bool) -> Result<HashSet<String>, String> {
+    let jobs_path = format!("{}.jobs.tsv", prefix);
+    let Ok(b) = std::fs::read(&jobs_path) else { return Ok(HashSet::new()) };
+    let complete = b.iter().rposition(|c| *c == b'\n').map(|p| p + 1).unwrap_or(0);
+    let mut done = HashSet::new();
+    for l in String::from_utf8_lossy(&b[..complete]).lines().skip(1) {
+        if let Some(id) = l.split('\t').next() {
+            done.insert(id.to_string());
+        }
+    }
+    if done.is_empty() {
+        return Ok(done);
+    }
+    if complete < b.len() {
+        let f = std::fs::OpenOptions::new().write(true).open(&jobs_path).map_err(|e| format!("cannot resume: {}", e))?;
+        f.set_len(complete as u64).and_then(|_| f.sync_all()).map_err(|e| format!("cannot resume: {}", e))?;
+    }
+    let jma = format!("{}.jma.tsv", prefix);
+    let data = std::fs::read(&jma).map_err(|e| format!("cannot resume: cannot read {}: {}; run without --resume.", jma, e))?;
+    let kept = keep_rows(&data, &done, &jma)?;
+    if kept != data {
+        replace_file(&jma, &kept)?;
+    }
+    if want_ldr {
+        let p = format!("{}.ldr.tsv", prefix);
+        let data = std::fs::read(&p).map_err(|e| format!("cannot resume: cannot read {}: {}; run without --resume.", p, e))?;
+        let kept = keep_rows(&data, &done, &p)?;
+        if kept != data {
+            replace_file(&p, &kept)?;
+        }
+    }
+    if want_cma {
+        let p = format!("{}.cma.tsv.gz", prefix);
+        let (data, clean) = gunzip_prefix(&p)?;
+        let kept = keep_rows(&data, &done, &p)?;
+        if !clean || kept != data {
+            replace_file(&p, &gzip_member(&kept)?)?;
+        }
+    }
+    Ok(done)
+}
+
+/// A batch of a version before 2.2.2 has no state file. If it was finished and its files are whole it can be
+/// "resumed" (nothing is left to do); otherwise the files cannot be cut back safely.
+fn check_older_batch(prefix: &str, job_ids: &[&str], want_cma: bool) -> Result<(), String> {
+    let listed: HashSet<String> = match std::fs::read(format!("{}.jobs.tsv", prefix)) {
+        Ok(b) => String::from_utf8_lossy(&b).lines().skip(1).filter_map(|l| l.split('\t').next().map(|s| s.to_string())).collect(),
+        Err(_) => return Ok(()),
+    };
+    if listed.is_empty() || std::fs::metadata(format!("{}.state", prefix)).is_ok() {
+        return Ok(());
+    }
+    let finished = job_ids.iter().all(|j| listed.contains(*j)) && (!want_cma || gunzip_prefix(&format!("{}.cma.tsv.gz", prefix)).map(|x| x.1).unwrap_or(false));
+    if finished {
+        return Ok(());
+    }
+    Err(format!(
+        "{p}.jobs.tsv was written by an older version of cojo_fast (before 2.2.2), whose combined files are not safe to continue after a stop \
+(the conditional results may be unreadable, and jobs listed as done may have rows missing). Run the batch again without --resume \
+(it overwrites {p}.*), or finish it with the version that started it.",
+        p = prefix
+    ))
 }
 
 pub fn main(args: &[String]) -> i32 {
@@ -715,6 +881,7 @@ fn run(args: &[String]) -> Result<i32, String> {
     }
     for d in [&cfg.stock_dir, &cfg.ma_dir].into_iter().flatten() {
         std::fs::create_dir_all(d).map_err(|e| format!("cannot create {}: {}", d, e))?;
+        probe_dir(d)?;
     }
     let _ = rayon::ThreadPoolBuilder::new().num_threads(threads.max(1)).build_global();
 
@@ -765,9 +932,15 @@ fn run(args: &[String]) -> Result<i32, String> {
 
     // ---- outputs ----
     let jobs_out = format!("{}.jobs.tsv", out_prefix);
+    let state_path = format!("{}.state", out_prefix);
     let mut done_ids: HashSet<String> = HashSet::new();
     if resume {
-        if let Ok(b) = std::fs::read(&jobs_out) {
+        let ids: Vec<&str> = jobs.iter().map(|j| j.id.as_str()).collect();
+        check_older_batch(&out_prefix, &ids, cfg.want_cma)?;
+        if std::fs::metadata(&state_path).is_ok() {
+            done_ids = recover(&out_prefix, cfg.want_cma, cfg.want_ldr)?;
+        } else if let Ok(b) = std::fs::read(&jobs_out) {
+            // a finished batch of an older version (check_older_batch let it through): nothing is left to do
             for l in String::from_utf8_lossy(&b).lines().skip(1) {
                 if let Some(id) = l.split('\t').next() {
                     done_ids.insert(id.to_string());
@@ -785,25 +958,30 @@ fn run(args: &[String]) -> Result<i32, String> {
         }
         oo.open(path).map_err(|e| format!("cannot open {} to write: {}", path, e))
     };
+    let werr = |e: std::io::Error| format!("cannot write the output: {}", e);
+    if !appending {
+        // the state file first: a batch with a jobs table has it
+        std::fs::write(&state_path, STATE_TEXT).map_err(werr)?;
+    }
     let mut f_jobs = open(&jobs_out)?;
     let mut f_jma = open(&format!("{}.jma.tsv", out_prefix))?;
-    let mut f_cma = if cfg.want_cma { Some(flate2::write::GzEncoder::new(open(&format!("{}.cma.tsv.gz", out_prefix))?, flate2::Compression::new(4))) } else { None };
+    let mut f_cma = if cfg.want_cma { Some(open(&format!("{}.cma.tsv.gz", out_prefix))?) } else { None };
     let mut f_ldr = if cfg.want_ldr { Some(open(&format!("{}.ldr.tsv", out_prefix))?) } else { None };
-    let werr = |e: std::io::Error| format!("cannot write the output: {}", e);
     if !appending {
         let mut h = String::from("job_id\tstatus\tma_rows\tn_rows_used\tn_matched\tn_selected\tseconds\tmessage\tnot_as_gcta");
         if cfg.digest {
             h.push_str("\tma_md5\tjma_cojo_md5\tldr_cojo_md5\tcma_cojo_md5\tgiven_cojo_md5\tbadsnps_md5\tfreq_badsnps_md5\tcma_head_md5\tcma_source");
         }
         h.push('\n');
-        f_jobs.write_all(h.as_bytes()).map_err(werr)?;
-        f_jma.write_all(b"job_id\tChr\tSNP\tbp\trefA\tfreq\tb\tse\tp\tn\tfreq_geno\tbJ\tbJ_se\tpJ\tLD_r\n").map_err(werr)?;
+        // the jobs table's header last: a stop before it leaves a batch that --resume starts again
+        put(&mut f_jma, b"job_id\tChr\tSNP\tbp\trefA\tfreq\tb\tse\tp\tn\tfreq_geno\tbJ\tbJ_se\tpJ\tLD_r\n")?;
         if let Some(f) = f_cma.as_mut() {
-            f.write_all(b"job_id\tChr\tSNP\tbp\trefA\tfreq\tb\tse\tp\tn\tfreq_geno\tbC\tbC_se\tpC\n").map_err(werr)?;
+            put(f, &gzip_member(b"job_id\tChr\tSNP\tbp\trefA\tfreq\tb\tse\tp\tn\tfreq_geno\tbC\tbC_se\tpC\n")?)?;
         }
         if let Some(f) = f_ldr.as_mut() {
-            f.write_all(b"job_id\tSNP1\tSNP2\tr\n").map_err(werr)?;
+            put(f, b"job_id\tSNP1\tSNP2\tr\n")?;
         }
+        put(&mut f_jobs, h.as_bytes())?;
     }
     let todo: Vec<&Job> = jobs.iter().filter(|j| !done_ids.contains(&j.id)).collect();
     let shared = Shared { panels: Mutex::new(HashMap::new()), tables: Mutex::new(HashMap::new()) };
@@ -889,28 +1067,25 @@ fn run(args: &[String]) -> Result<i32, String> {
         }
         let results: Vec<Done> = units[at..to].par_iter().flat_map_iter(|u| run_unit(u)).collect();
         at = to;
+        let (mut b_jobs, mut b_jma, mut b_cma, mut b_ldr) = (String::new(), String::new(), String::new(), String::new());
         for d in &results {
-            f_jobs.write_all(d.row.as_bytes()).map_err(werr)?;
-            f_jma.write_all(d.jma.as_bytes()).map_err(werr)?;
-            if let Some(f) = f_cma.as_mut() {
-                f.write_all(d.cma.as_bytes()).map_err(werr)?;
-            }
-            if let Some(f) = f_ldr.as_mut() {
-                f.write_all(d.ldr.as_bytes()).map_err(werr)?;
-            }
+            b_jobs.push_str(&d.row);
+            b_jma.push_str(&d.jma);
+            b_cma.push_str(&d.cma);
+            b_ldr.push_str(&d.ldr);
             if d.failed {
                 n_failed += 1;
             }
         }
-        // a batch that is stopped loses at most the jobs in flight
-        f_jobs.flush().map_err(werr)?;
-        f_jma.flush().map_err(werr)?;
+        // the data first, the jobs table last: a job in the table has all its rows (see `recover`)
+        put(&mut f_jma, b_jma.as_bytes())?;
         if let Some(f) = f_cma.as_mut() {
-            f.flush().map_err(werr)?;
+            put(f, &if b_cma.is_empty() { Vec::new() } else { gzip_member(b_cma.as_bytes())? })?;
         }
-    }
-    if let Some(f) = f_cma {
-        f.finish().map_err(werr)?;
+        if let Some(f) = f_ldr.as_mut() {
+            put(f, b_ldr.as_bytes())?;
+        }
+        put(&mut f_jobs, b_jobs.as_bytes())?;
     }
     crate::prof::report();
     eprintln!(
