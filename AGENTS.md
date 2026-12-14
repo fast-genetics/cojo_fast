@@ -137,12 +137,25 @@ Outputs (`--out PREFIX`)
   `n_selected` (0 = no signal), `seconds`, `message` (GCTA's error message).
 * `PREFIX.jma.tsv`: the selected SNPs of all jobs; GCTA's `.jma.cojo` columns after `job_id`.
 * `PREFIX.cma.tsv.gz` with `--cma`, `PREFIX.ldr.tsv` with `--ldr`.
-* `--stock-files DIR`: GCTA's own files per job (`DIR/<job_id>.jma.cojo`, ...).
+* `--stock-files DIR`: GCTA's own files per job (`DIR/<job_id>.jma.cojo`, ...). A file that
+  cannot be written makes the job an `error` (the `message` names the file and the cause,
+  exit status 1), as for `--write-ma`; a directory that cannot be written stops the batch
+  before the first job (exit status 2). Before version 2.2.2 such a failure was ignored.
 * `--write-ma DIR`: the COJO input built from a table, to run GCTA on the same input.
 * `--resume`: continue an interrupted batch (jobs already in `PREFIX.jobs.tsv` are skipped).
+  Each chunk of jobs (16, or 8 per thread above 2 threads) is written as: its rows of
+  `jma.tsv`, one complete gzip member of `cma.tsv.gz`, its rows of `ldr.tsv`, and last its rows
+  of `jobs.tsv`, each synced. `--resume` cuts every combined file back to the jobs listed in
+  `jobs.tsv` (a torn last line, a torn gzip member and the rows of unlisted jobs go), so after
+  any stop (SIGTERM, SIGKILL, a scheduler cancel) and a resume the files equal those of an
+  uninterrupted run, row for row, and `gzip -t` passes. `PREFIX.state` marks a batch written
+  this way. A batch of version 2.2.1 or older that was stopped is refused (exit status 2, a
+  message): its `cma.tsv.gz` may be unreadable and jobs listed as done may have rows missing;
+  run it again without `--resume`. A finished older batch is accepted (nothing is left to do).
 
 Exit status: 0 = all jobs ran, 1 = some jobs ended with an error (see the `message`
-column), 2 = bad arguments.
+column), 2 = bad arguments, or an output directory that cannot be written, or a batch that
+`--resume` cannot continue.
 
 Check after a batch: the `status` counts, and `message` of the rows with `error`. The usual
 messages are "none of the SNPs in the GWAS summary data can be found in the genotype data"
@@ -166,6 +179,9 @@ given list of SNPs" (`--cojo-joint` or `--cojo-cond` with SNPs in near-perfect L
 * **`.cma.cojo` after `--cojo-top-SNPs` or `--cojo-p` above 0.001**: GCTA's own file is
   unusable there; cojo_fast's holds the conditional results. See README and
   docs/GCTA_NOTES.md before comparing the two.
+* **A stopped batch continued by `--resume` with version 2.2.1 or older** gave exit status 0
+  and all jobs `ok`, but an unreadable `PREFIX.cma.tsv.gz` (`gzip -t` fails) and, if the stop
+  fell inside the write loop, jobs without their rows. Fixed in 2.2.2 (see its release notes).
 * **A truncated table.** A tabix-indexed table that ends without bgzip's end-of-file block
   (an interrupted copy) gives `error` for the jobs whose window reaches the cut, never a
   shorter window (since version 2.1.0).
