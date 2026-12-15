@@ -288,6 +288,7 @@ locus takes GCTA 2 to 10 seconds; for a handful of those, GCTA is fine.
 ## More
 
 - [AGENTS.md](AGENTS.md): every command and option, compact, for people, scripts and AI agents, and how to work on this repository
+- As a Rust library (since 2.3.0): a small interface for tools that run COJO's steps in their own flow, such as [pwcoco_fast](https://github.com/fast-genetics/pwcoco_fast); see AGENTS.md, "The library interface"
 - [docs/VALIDATION.md](docs/VALIDATION.md): how it was tested, and how to repeat it
 - [docs/BENCHMARKS.md](docs/BENCHMARKS.md): every timing, with CPU time, wall time and peak memory
 - [docs/GCTA_NOTES.md](docs/GCTA_NOTES.md): what was learned about GCTA-COJO while porting it
@@ -311,8 +312,8 @@ A sentence to copy if you have used cojo_fast:
 
 **With `--exact`:**
 
-> Conditional and joint analysis was performed with GCTA-COJO ([Yang et al., 2012](https://doi.org/10.1038/ng.2213); [Yang et al., 2011](https://doi.org/10.1016/j.ajhg.2010.11.011)) using cojo_fast v2.2.1, a reimplementation of the COJO module of GCTA 1.95.4 that, run with `--exact` as here, reproduces GCTA's output files exactly.
+> Conditional and joint analysis was performed with GCTA-COJO ([Yang et al., 2012](https://doi.org/10.1038/ng.2213); [Yang et al., 2011](https://doi.org/10.1016/j.ajhg.2010.11.011)) using cojo_fast v2.3.0, a reimplementation of the COJO module of GCTA 1.95.4 that, run with `--exact` as here, reproduces GCTA's output files exactly.
 
 **Without `--exact` (the default mode):**
 
-> Conditional and joint analysis was performed with GCTA-COJO ([Yang et al., 2012](https://doi.org/10.1038/ng.2213); [Yang et al., 2011](https://doi.org/10.1016/j.ajhg.2010.11.011)) using cojo_fast v2.2.1, a reimplementation of the COJO module of GCTA 1.95.4 that, in the default mode used here, gives GCTA's results apart from three documented corrections: ties between conditional p-values of 0 are broken by the larger chi-square, each conditional result is printed next to its own SNP, and rows without a p-value are kept when b, se and N are given.
+> Conditional and joint analysis was performed with GCTA-COJO ([Yang et al., 2012](https://doi.org/10.1038/ng.2213); [Yang et al., 2011](https://doi.org/10.1016/j.ajhg.2010.11.011)) using cojo_fast v2.3.0, a reimplementation of the COJO module of GCTA 1.95.4 that, in the default mode used here, gives GCTA's results apart from three documented corrections: ties between conditional p-values of 0 are broken by the larger chi-square, each conditional result is printed next to its own SNP, and rows without a p-value are kept when b, se and N are given.

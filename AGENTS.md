@@ -191,6 +191,34 @@ given list of SNPs" (`--cojo-joint` or `--cojo-cond` with SNPs in near-perfect L
   Linux with an older glibc, can differ from it in the sixth digit about once in a hundred
   million values.
 
+## The library interface
+
+Since version 2.3.0 the package is also a Rust library (`src/lib.rs`), for tools that run COJO's
+steps inside their own flow (pwcoco_fast's default mode does). Depend on it by tag:
+
+```toml
+cojo_fast = { git = "https://github.com/fast-genetics/cojo_fast", tag = "v2.3.0" }
+```
+
+The interface is what `src/lib.rs` re-exports, and nothing else:
+
+| item | what it does |
+|---|---|
+| `PanelBase::load_for(bfile, names)` | reads a PLINK 1 fileset, keeping the names, alleles and genotypes of the variants named (every other variant counts but is not kept) |
+| `Panel::new(&base, &opts, &mut log)` | the samples and variants a run keeps (`Opts`: `chr`, `maf` and the other filters of one run) |
+| `read_and_match(&panel, &opts, ma_text, name, &mut log)` | a summary-statistics file in GCTA's `.ma` format, given as text: allele and frequency checks (`diff_freq`), `maf`, the phenotypic variance and the effective N; gives `Matched` (its `data: Data`, `idx`, the `.badsnps` and `.freq.badsnps` texts) or `MatchError` |
+| `Engine::new(&data, Params { wind, p_cutoff, collinear })` | the COJO engine on the matched data |
+| `Engine::stepwise_slct(alg, top)` | the stepwise selection (`--cojo-slct`); `SelectOutcome` holds the selected and the remaining variants |
+| `Engine::massoc_cond(given, remain)` | the estimates of `remain` conditioned on `given` (`--cojo-cond`), as a `Triple` (b, se, p) |
+| `cond_output(bim, &matched, remain, &triple, thresh, prec)` | the rows of a `.cma.cojo` file |
+| `Log` | the lines a step writes to the log (`lines`; `quiet` keeps them off standard output) |
+
+The numbers are those of the program with the same options in its default mode. Every other item
+of the source is internal and may change in any release, even where it is marked `pub`. The
+program (`src/main.rs`) does not use the library: it is built from the same source files as
+before, so the library changes nothing it computes or prints. A change to the items above is a
+change of the interface: it raises the minor version, and is named in the release notes.
+
 ## Do not
 
 * Do not pass VCF, BGEN or PLINK2 filesets; convert with `plink2 --make-bed` first.
@@ -228,6 +256,7 @@ cargo test --release      # about three minutes
 | [fast_core](https://github.com/fast-genetics/fast_core), pinned by tag in `Cargo.toml` | the chi-square tail of DCDFLIB as GCTA calls it, with glibc's `exp` (`fast_dcdflib`, `fast_libm`); tabix-indexed tables and file reads at an offset (`fast_tabix`); each with its own answer key |
 | `src/batch.rs` | `cojo_fast batch`: many runs on one panel |
 | `src/cli.rs`, `src/main.rs` | options and help texts; `selftest` |
+| `src/lib.rs` | the library interface (see "The library interface"): the modules the program uses, mounted again, and the items re-exported |
 | `src/prof.rs` | where the time goes: cumulative wall time per phase of a run (loading the panel, reading and parsing the summary statistics, genotypes, frequencies, variances, covariances, factorising and inverting B, the conditional results, formatting the output), summed over threads, printed to stderr at the end of a run when the environment variable `COJO_FAST_PROFILE` is set. It only measures |
 | `tests/make_golden.py`, `tests/make_test_data.py`, `tests/make_real_data.sh` | make the bundled cases: GCTA's stored results (needs GCTA 1.95.4), the synthetic data, and three real loci cut from public data |
 | `validation/` | `run_public.sh` (the whole public validation, part by part), job lists, the runner and the comparison against stock GCTA; `validation/bench/` the benchmarks; `validation/oracle/` a reference program built from GCTA's source |
