@@ -36,11 +36,13 @@ Checked on 10 December 2026: commit `21a0151` is still the head of GCTA's defaul
 source; and none of the nine issues of <https://github.com/JianYang-Lab/GCTA/issues> is about
 COJO.
 
-Marked `report`, most severe first: point 2, point 5, point 1. All are filed at the same time.
+Reported on 15 December 2026: point 2 (JianYang-Lab/GCTA#20), point 5 (JianYang-Lab/GCTA#18)
+and point 1 (JianYang-Lab/GCTA#19).
 
 ## 1. `.cma.cojo` is not usable after `--cojo-top-SNPs` or `--cojo-p` above 0.001
 
-**Upstream:** report. Three columns of an output file hold other numbers than their headers
+**Upstream:** reported: <https://github.com/JianYang-Lab/GCTA/issues/19> (15 December 2026).
+Three columns of an output file hold other numbers than their headers
 say, without a warning, in every run with a documented option (`--cojo-top-SNPs`).
 
 In these two modes the last three columns of `.cma.cojo` (bC, bC_se, pC) do not hold
@@ -77,7 +79,8 @@ Only the first ten columns of this file can be compared with GCTA.
 
 ## 2. `.cma.cojo` rows are shifted after a SNP is dropped in the last round
 
-**Upstream:** report. Conditional results are printed next to another SNP, without a warning,
+**Upstream:** reported: <https://github.com/JianYang-Lab/GCTA/issues/20> (15 December 2026).
+Conditional results are printed next to another SNP, without a warning,
 with the default options.
 
 In the plain `--cojo-slct` the conditional results are computed for all remaining SNPs at
@@ -168,7 +171,8 @@ the option and does the same.
 
 ## 5. When p-values underflow, the first SNP in the file wins, not the strongest
 
-**Upstream:** report. Other SNPs are selected than the method selects, without a warning, at
+**Upstream:** reported: <https://github.com/JianYang-Lab/GCTA/issues/18> (15 December 2026).
+Other SNPs are selected than the method selects, without a warning, at
 the strongest loci of a large study.
 
 A conditional chi-square above about 1,417 (|z| above 37.6) has a p-value below the
