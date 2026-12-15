@@ -133,7 +133,8 @@ region), see [VALIDATION.md](VALIDATION.md#the-two-modes-compared).
 ## 3. `--cojo-backward` gives wrong results
 
 **Upstream:** not reported: the option is not documented (it is in the source and absent from
-GCTA's documentation page), so no user is led to it.
+GCTA's documentation page), so no user is led to it (decided by the maintainer, 15 December
+2026).
 
 ```bash
 cd tests/data
@@ -200,7 +201,10 @@ eQTL region, see [VALIDATION.md](VALIDATION.md#the-two-modes-compared).
 
 **Upstream:** not reported: every item is what GCTA does with a file that is not in the
 format its documentation asks for (a missing value, a standard error of 0, an empty line, a
-SNP twice, no line break at the end), or is intended.
+SNP twice, no line break at the end), or is intended. The last row lost without a line break
+was weighed on its own: at most one variant, the last of the file, is lost, which changes a
+result only where that variant is in a signal analysed; not reported (decided by the
+maintainer, 15 December 2026).
 
 `read_metafile` reads the file with C++ stream extraction, with these consequences, all
 reproduced by cojo_fast:
@@ -286,7 +290,8 @@ not exist) both programs stop, with different wording.
 **Upstream:** not reported. The first case has no observed wrong result (what GCTA does
 there depends on its memory, and no run of the validation reached it); the second needs a
 file without a single usable row; in the third the output shows that the run failed
-(`nan` in every row), which is not a silent wrong result.
+(`nan` in every row), which is not a silent wrong result (decided by the maintainer,
+15 December 2026; "the output shows the failure" is one of the reasons of the rule).
 
 Three places read memory that was never written; GCTA's result there depends on what the
 memory happens to hold. cojo_fast stops with a message in the first two cases. In the third
