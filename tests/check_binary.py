@@ -16,6 +16,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
+EXPECTED_CASES = 145  # Update with tests/golden.rs when adding cases.
 EXTS = ["jma.cojo", "ldr.cojo", "cma.cojo", "given.cojo", "badsnps", "freq.badsnps"]
 
 
@@ -29,8 +30,12 @@ def main():
         sys.exit(__doc__)
     if os.path.exists(cmd[0]):
         cmd[0] = os.path.abspath(cmd[0])
+    with open(os.path.join(HERE, "expected", "manifest.tsv")) as manifest:
+        rows = [l.rstrip("\n").split("\t") for l in manifest][1:]
+    names = {row[0] for row in rows}
+    if len(rows) != EXPECTED_CASES or len(names) != EXPECTED_CASES or "" in names:
+        sys.exit(f"manifest.tsv must contain {EXPECTED_CASES} distinct named cases")
     out = tempfile.mkdtemp(prefix="cojo_fast_check_", dir=os.environ.get("TMPDIR"))
-    rows = [l.rstrip("\n").split("\t") for l in open(os.path.join(HERE, "expected", "manifest.tsv"))][1:]
     bad = 0
     for case, panel, ma, opts, code, message, *rest in rows:
         want, head, defined = rest[:6], rest[6], rest[7] == "1"
@@ -39,8 +44,8 @@ def main():
         text = (p.stdout + b"\n" + p.stderr).decode(errors="replace")
         msg = next((l for l in text.splitlines() if l.startswith("Error")), "-")
         diff = []
-        if (p.returncode == 0) != (code == "0"):
-            diff.append(f"exit status {p.returncode}")
+        if p.returncode != int(code):
+            diff.append(f"exit status {p.returncode} (GCTA: {code})")
         if msg != message:
             diff.append("message: " + msg)
         for k, e in enumerate(EXTS):

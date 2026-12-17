@@ -7,9 +7,11 @@
 //! cojo_fast makes by default; the last tests check the corrections themselves.
 
 use md5::{Digest, Md5};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+const EXPECTED_CASES: usize = 145; // Update with tests/check_binary.py when adding cases.
 const EXTS: [&str; 6] = ["jma.cojo", "ldr.cojo", "cma.cojo", "given.cojo", "badsnps", "freq.badsnps"];
 
 fn md5_hex(data: &[u8]) -> String {
@@ -41,10 +43,12 @@ struct Case {
 fn cases() -> Vec<Case> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let text = std::fs::read_to_string(root.join("expected/manifest.tsv")).expect("tests/expected/manifest.tsv");
-    text.lines()
+    let mut names = HashSet::new();
+    let all: Vec<Case> = text.lines()
         .skip(1)
         .map(|l| {
             let v: Vec<&str> = l.split('\t').collect();
+            assert!(!v[0].is_empty() && names.insert(v[0]), "empty or duplicate case name in manifest.tsv: {:?}", v[0]);
             Case {
                 name: v[0].into(),
                 panel: v[1].into(),
@@ -57,7 +61,9 @@ fn cases() -> Vec<Case> {
                 cma_defined: v[13] == "1",
             }
         })
-        .collect()
+        .collect();
+    assert_eq!(all.len(), EXPECTED_CASES, "wrong case count in manifest.tsv");
+    all
 }
 
 fn scratch(name: &str) -> PathBuf {
@@ -91,7 +97,7 @@ fn run_case_env(c: &Case, out_dir: &Path, extra: &[&str], env: Option<(&str, &st
     let out = cmd.output().expect("cannot run cojo_fast");
     let mut diff = Vec::new();
     let code = out.status.code().unwrap_or(-1);
-    if (code == 0) != (c.exit == 0) {
+    if code != c.exit {
         diff.push(format!("exit status {} (GCTA: {})", code, c.exit));
     }
     let text = format!("{}\n{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
@@ -120,7 +126,6 @@ fn every_case_matches_stock_gcta() {
     let dir = scratch("golden");
     let mut failed = Vec::new();
     let all = cases();
-    assert!(all.len() > 50, "the manifest is incomplete");
     for c in &all {
         let d = run_case(c, &dir, &[]);
         if !d.is_empty() {
@@ -199,13 +204,15 @@ fn batch_mode_gives_the_same_files() {
         .args(["--threads", "2", "--digest", "--cma", "--gcta-compat"])
         .output()
         .expect("cannot run cojo_fast batch");
-    assert!(out.status.code() == Some(1) || out.status.success(), "batch failed: {}", String::from_utf8_lossy(&out.stderr));
+    let expected_exit = i32::from(all.iter().any(|c| c.exit != 0));
+    assert_eq!(out.status.code(), Some(expected_exit), "wrong batch exit: {}", String::from_utf8_lossy(&out.stderr));
     let table = std::fs::read_to_string(dir.join("batch.jobs.tsv")).unwrap();
     let mut failed = Vec::new();
     for c in &all {
         let row = table.lines().find(|l| l.split('\t').next() == Some(c.name.as_str())).unwrap_or_else(|| panic!("job {} is missing", c.name));
         let v: Vec<&str> = row.split('\t').collect();
-        if (v[1] == "ok") != (c.exit == 0) {
+        let expected_status = if c.exit == 0 { "ok" } else { "error" };
+        if v[1] != expected_status {
             failed.push(format!("{}: status {}", c.name, v[1]));
         }
         if v[7] != c.message {

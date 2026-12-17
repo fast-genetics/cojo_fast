@@ -1,8 +1,8 @@
 # Charts of the benchmarks, as hand-written SVG in a light and a dark version (docs/img/).
 # Usage: Rscript plot_bench.R <results directory with bench/*.tsv> <output directory>
 # Reads the files written by validation/benchmark.py (one per part: window, signals, panel,
-# regions) and bench/batch_timings.tsv. Times are CPU seconds (user plus system). Of repeated
-# runs the one with the least CPU time counts.
+# regions) and bench/batch_timings.tsv. Times are CPU seconds (user plus system). For each
+# job and tool, take the minima of CPU time and peak memory separately over successful runs.
 a <- commandArgs(trailingOnly = TRUE)
 res <- file.path(a[1], "bench"); out <- a[2]
 read_part <- function(part) {

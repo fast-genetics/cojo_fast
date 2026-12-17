@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
 """Compare the digests of two tools over a job list.
 
-  compare.py --jobs JOBS.tsv --a DIR:LABEL --b DIR:LABEL [--b-batch PREFIX.jobs.tsv]
+  compare.py --jobs JOBS.tsv --a DIR:LABEL (--b DIR:LABEL | --b-batch PREFIX.jobs.tsv)
              [--out PREFIX] [--show N]
 
 DIR:LABEL names the result files DIR/LABEL.*.tsv written by run_jobs.py. With --b-batch the
-second set is the PREFIX.jobs.tsv of `cojo_fast batch --digest` instead.
+second set is the PREFIX.jobs.tsv of `cojo_fast batch --digest` instead. Pass the job list
+given to the batch in --jobs, since it can be a subset of the single-run campaign.
+--compare-modes reports deliberate output differences without failing. Missing evidence
+and differences in input still fail.
 
 Every job falls into one class:
-  identical          same status and message, every output file has the same MD5
+  identical          same exit, status and message, every output file has the same MD5
   cma_undefined      the run selects with --cojo-top-SNPs or --cojo-p above 1e-3: GCTA's
                      .cma.cojo holds memory garbage in its last three columns there; every
                      other file and the first ten columns of the .cma.cojo are identical
   zero_variance      the first SNP of the model has one genotype in the whole panel: GCTA
-                     reads memory that was never written (docs/GCTA_NOTES.md); cojo_fast stops
+                     reads memory that was never written (docs/GCTA_NOTES.md); cojo_fast stops. Needs manual review
   different          anything else; listed with the files that differ
   a_missing / b_missing / a_timeout / b_timeout / prep_failed    not comparable
 
@@ -30,22 +33,30 @@ from collections import Counter, defaultdict
 FILES = ["jma_cojo", "ldr_cojo", "cma_cojo", "given_cojo", "badsnps", "freq_badsnps"]
 
 
-def load(spec):
-    d, label = spec.rsplit(":", 1)
+def read_rows(paths):
+    """Index by job ID without letting a duplicate silently replace an answer."""
     out = {}
-    for path in sorted(glob.glob(os.path.join(d, label + ".[0-9]*.tsv"))):
+    for path in paths:
         with open(path, newline="") as f:
-            for r in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE):
-                out[r["job_id"]] = r
+            for row in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE):
+                jid = row.get("job_id")
+                if not jid or None in row or None in row.values():
+                    sys.exit(f"{path}: incomplete or malformed row for {jid!r}")
+                if jid in out:
+                    sys.exit(f"{path}: duplicate job {jid!r}")
+                out[jid] = row
     return out
 
 
+def load(spec):
+    d, label = spec.rsplit(":", 1)
+    return read_rows(sorted(glob.glob(os.path.join(d, label + ".[0-9]*.tsv"))))
+
+
 def load_batch(path):
-    out = {}
-    with open(path, newline="") as f:
-        for r in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE):
-            r["exit"] = "0" if r["status"] == "ok" else "1"
-            out[r["job_id"]] = r
+    out = read_rows([path])
+    for row in out.values():
+        row["exit"] = "0" if row["status"] == "ok" else "1"
     return out
 
 
@@ -73,21 +84,25 @@ def classify(job, a, b):
         return "a_timeout", ""
     if b["status"] == "timeout":
         return "b_timeout", ""
-    if "has no variance in the reference panel" in b.get("message", ""):
-        return "zero_variance", ""
     diff = []
+    if a["exit"] != b["exit"]:
+        diff.append("exit")
     if a["status"] != b["status"]:
         diff.append("status")
     if a.get("message", "-") != b.get("message", "-"):
         diff.append("message")
     if a.get("ma_md5", "-") != b.get("ma_md5", "-") and "-" not in (a.get("ma_md5", "-"), b.get("ma_md5", "-")):
         diff.append("input")
+    if "input" not in diff and b["status"] == "error" and "has no variance in the reference panel" in b.get("message", ""):
+        return "zero_variance", ""
     for f in FILES:
         if a[f + "_md5"] != b[f + "_md5"]:
             diff.append(f)
     if not diff:
         return "identical", ""
-    if diff == ["cma_cojo"] and stock_cma_undefined(job["opts"]) and a["cma_head_md5"] == b["cma_head_md5"]:
+    options = job.get("opts", job.get("options", ""))
+    if diff == ["cma_cojo"] and stock_cma_undefined(options) and (
+            a["cma_head_md5"] not in ("", "-") and a["cma_head_md5"] == b["cma_head_md5"]):
         return "cma_undefined", ""
     return "different", ",".join(diff)
 
@@ -96,24 +111,26 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--jobs", required=True)
     ap.add_argument("--a", required=True)
-    ap.add_argument("--b")
-    ap.add_argument("--b-batch")
+    second = ap.add_mutually_exclusive_group(required=True)
+    second.add_argument("--b")
+    second.add_argument("--b-batch")
+    ap.add_argument("--compare-modes", action="store_true")
     ap.add_argument("--out")
     ap.add_argument("--show", type=int, default=20)
     a = ap.parse_args()
     ra = load(a.a)
     rb = load_batch(a.b_batch) if a.b_batch else load(a.b)
-    with open(a.jobs, newline="") as f:
-        jobs = list(csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE))
+    jobs = read_rows([a.jobs])
+    if not jobs:
+        ap.error("empty job list")
+    if a.b_batch and rb.keys() - jobs.keys():
+        ap.error("batch results contain jobs outside the batch input")
     classes = Counter()
     by_set = defaultdict(Counter)
     rows = []
     sec_a = sec_b = 0.0
     n_time = 0
-    for job in jobs:
-        jid = job["job_id"]
-        if a.b_batch and jid not in rb:
-            continue  # the batch run covers a part of the list
+    for jid, job in jobs.items():
         c, d = classify(job, ra.get(jid), rb.get(jid))
         classes[c] += 1
         name = jid.rsplit("|", 1)[-1]
@@ -145,7 +162,12 @@ def main():
             f.write("option_set\t" + "\t".join(names) + "\n")
             for s in sorted(by_set):
                 f.write(s + "\t" + "\t".join(str(by_set[s][c]) for c in names) + "\n")
-    return 0 if not bad else 1
+    if classes.keys() - {"identical", "cma_undefined", "different"}:
+        return 1
+    if a.compare_modes:
+        # Compare the intentional file changes, but keep errors, messages and inputs strict.
+        return int(any(set(diff.split(",")) - set(FILES) for _, _, diff in bad))
+    return int(bool(bad))
 
 
 if __name__ == "__main__":
