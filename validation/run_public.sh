@@ -63,12 +63,14 @@ SETS
   done
   run stock edge "$G" ""; run fast_exact edge "$C" "--exact" ;;
 compare)
+  # Other parts can run after this one. A later success must not mask a failed comparison.
+  compare_jobs () { python3 "$V/compare.py" "$@" || exit 1; }
   for s in eur all edge; do
-    python3 "$V/compare.py" --jobs "$J/valid_$s.tsv" --a "$R/valid/$s:stock" --b "$R/valid/$s:fast_exact" --out "$R/compare/${s}_exact"; done
+    compare_jobs --jobs "$J/valid_$s.tsv" --a "$R/valid/$s:stock" --b "$R/valid/$s:fast_exact" --out "$R/compare/${s}_exact"; done
   for s in eur all; do
-    for m in plain portable; do python3 "$V/compare.py" --jobs "$J/valid_$s.tsv" --a "$R/valid/$s:stock" --b "$R/valid/$s:fast_$m" --out "$R/compare/${s}_$m"; done
-    python3 "$V/compare.py" --jobs "$J/valid_$s.tsv" --a "$R/valid/$s:stock" --b-batch "$R/batch/valid_$s.jobs.tsv" --out "$R/compare/${s}_batch"
-    for m in default ties cma; do python3 "$V/compare.py" --jobs "$J/valid_$s.tsv" --a "$R/valid/$s:fast_exact" --b "$R/valid/$s:fast_$m" --out "$R/compare/${s}_exact_vs_$m"; done
+    for m in plain portable; do compare_jobs --jobs "$J/valid_$s.tsv" --a "$R/valid/$s:stock" --b "$R/valid/$s:fast_$m" --out "$R/compare/${s}_$m"; done
+    compare_jobs --jobs "$R/batch/valid_$s.in.tsv" --a "$R/valid/$s:stock" --b-batch "$R/batch/valid_$s.jobs.tsv" --out "$R/compare/${s}_batch"
+    for m in default ties cma; do compare_jobs --compare-modes --jobs "$J/valid_$s.tsv" --a "$R/valid/$s:fast_exact" --b "$R/valid/$s:fast_$m" --out "$R/compare/${s}_exact_vs_$m"; done
   done ;;
 bench)
   bench window 2; bench signals 2; bench panel 2; bench hard 1; bench regions 1; bench chrom 1

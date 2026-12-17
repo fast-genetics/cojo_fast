@@ -1,22 +1,24 @@
 <h1 align="center">cojo_fast</h1>
 
-<p align="center"><b>Conditional and joint analysis (GCTA-COJO) of summary statistics.<br>GCTA's output files, byte for byte, at 56× less CPU time.</b></p>
+<p align="center"><b>Conditional and joint analysis (GCTA-COJO) of summary statistics.<br>Exact mode matched GCTA's defined results in public validation.</b></p>
 
 <p align="center">
   <a href="https://github.com/fast-genetics/cojo_fast/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/fast-genetics/cojo_fast?color=2a78d6"></a>
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-GPL--3.0-2a78d6"></a>
   <a href="#install"><img alt="platform" src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-59636e"></a>
-  <a href="docs/VALIDATION.md"><img alt="validated" src="https://img.shields.io/badge/validated-4%2C996%20runs%20identical-1baf7a"></a>
+  <a href="docs/VALIDATION.md"><img alt="4,996 validation runs" src="https://img.shields.io/badge/validation-4%2C996%20runs%20checked-1baf7a"></a>
 </p>
 
-| 56× | 0 of 4,996 | 1 file |
+| 56× | 4,770 of 4,996 | 1 file |
 |:---:|:---:|:---:|
-| less CPU time over the validation | runs differ from GCTA 1.95.4 | no dependencies, Linux, macOS, Windows |
+| GCTA CPU time divided by cojo_fast CPU time over 4,600 runs | runs with all result files identical in exact mode | no dependencies, Linux, macOS, Windows |
 
 cojo_fast is a rewrite of the COJO module of [GCTA](https://yanglab.westlake.edu.cn/software/gcta/)
-in Rust: `--cojo-slct`, `--cojo-top-SNPs`, `--cojo-joint`, `--cojo-cond` and their options. It
-does not change the method. It repeats GCTA's arithmetic step for step, so it writes the files
-GCTA writes. Replace `gcta64` by `cojo_fast` in your command and nothing else changes.
+in Rust. It supports `--cojo-slct`, `--cojo-top-SNPs`, `--cojo-joint`, `--cojo-cond` and
+their options. Replace `gcta64` with `cojo_fast` and add `--exact` to reproduce GCTA 1.95.4's
+defined results. In the other 226 validation runs, only three conditional columns that
+GCTA leaves undefined differed. By default cojo_fast applies
+[three corrections](#errors-that-are-fixed) that can change results.
 
 For a handful of loci, GCTA is fine: a run takes it seconds to minutes. This tool is for
 thousands of loci or genes, and for the loci with hundreds of signals that take GCTA an hour.
@@ -38,9 +40,9 @@ chmod +x cojo_fast && ./cojo_fast selftest
 ```
 
 One file, nothing else to install. That is the Linux binary for Intel or AMD processors
-(x86-64, glibc 2.17 or newer), the reference platform: its exact mode writes the files of
-GCTA 1.95.4 byte for byte. On other systems build it from source, which needs a Rust
-toolchain and a minute:
+(x86-64, glibc 2.17 or newer), the reference platform for the
+[exact-mode comparisons](docs/VALIDATION.md#what-is-compared) with GCTA 1.95.4.
+On other systems, build from source with a Rust toolchain.
 
 ```bash
 git clone https://github.com/fast-genetics/cojo_fast && cd cojo_fast
@@ -73,14 +75,14 @@ on, the Apptainer image `cojo_fast-X.Y.Z-x86_64.sif` on the release page.
 cojo_fast --bfile reference_panel --chr 1 --cojo-file trait.ma --cojo-slct --out result
 ```
 
-The same command as with GCTA, with the same options, defaults and output files
+This uses GCTA's options and output filenames
 (`result.jma.cojo`, `.ldr.cojo`, `.cma.cojo`). A small run with its expected output is in
 [`examples/`](examples). For many loci or genes in one call, with the panel read only once,
 use `cojo_fast batch` (see [AGENTS.md](AGENTS.md)).
 
 By default cojo_fast runs with the corrections listed under
-[Errors of GCTA that are fixed here](#errors-that-are-fixed). `--exact` gives GCTA's
-results exactly, errors included, for reproducing an existing analysis.
+[Errors of GCTA that are fixed here](#errors-that-are-fixed). Add `--exact` to turn
+off those corrections when reproducing an existing analysis.
 
 ## Is it really the same?
 
@@ -155,11 +157,15 @@ message: `--cojo-sblup`, `--cojo-backward`, `--mbfile`, BGEN input. Everything i
 <details>
 <summary><b>How it was validated</b></summary>
 
+In the [held-out review](docs/VALIDATION.md#held-out-review), v2.3.0 in exact mode matched
+GCTA’s result files and exits on 282 of 331 calls, and all 49 differences were conditional
+outputs that changed when GCTA ran twice.
+
 GCTA 1.95.4 and cojo_fast `--exact` were run on the same inputs and every output file was
 compared byte by byte: 4,600 runs on 2,838 regions (GTEx v8 eQTL regions of three tissues
 and the loci of four GWAS, 139 kb to 4 Mb), with the 1000 Genomes 30x panels of 633
 Europeans and of all 3,202 people, 67 option sets, and 25 kinds of damaged or unusual
-summary statistics; then 396 runs on eleven kinds of unusual panels. No run differs. Where
+summary statistics, then 396 runs on eleven kinds of unusual panels. All defined results agreed. Where
 GCTA stops with an error (222 runs), cojo_fast stops with the same message. The default
 mode was compared with the exact mode on the same runs, per correction.
 
@@ -219,10 +225,10 @@ All times are CPU seconds on one thread; wall time, memory and every single run 
 | 9p21, 10 Mb, coronary artery disease, 633 people, 300 SNPs selected | 300 | 2,386 | 17.3 | 1.18 | 0.30 |
 | Chromosome 6, LDL cholesterol, 633 people, 700,000 variants | 127 | 1,515 | 17.0 | 1.43 | 1.00 |
 
-The gain is 11 to 197 times in every run that was timed, and it grows with the number of
-people in the panel and with the number of signals. In absolute terms it is worth having
-from a few hundred loci on, or for a single locus with a hundred or more signals. One small
-locus takes GCTA 2 to 10 seconds; for a handful of those, GCTA is fine.
+Across benchmarks with one call per analysis, GCTA used about 11 to 197 times as much
+CPU time as cojo_fast in exact mode. For repeated benchmarks the ratio uses each program's lowest
+CPU time. The savings matter most for hundreds of loci or a single locus with many
+signals. One small locus takes GCTA 2 to 10 seconds, so GCTA is fine for a handful.
 
 </details>
 
@@ -312,8 +318,8 @@ A sentence to copy if you have used cojo_fast:
 
 **With `--exact`:**
 
-> Conditional and joint analysis was performed with GCTA-COJO ([Yang et al., 2012](https://doi.org/10.1038/ng.2213); [Yang et al., 2011](https://doi.org/10.1016/j.ajhg.2010.11.011)) using cojo_fast v2.3.0, a reimplementation of the COJO module of GCTA 1.95.4 that, run with `--exact` as here, reproduces GCTA's output files exactly.
+> Conditional and joint analysis was performed with GCTA-COJO ([Yang et al., 2012](https://doi.org/10.1038/ng.2213); [Yang et al., 2011](https://doi.org/10.1016/j.ajhg.2010.11.011)) using cojo_fast v2.3.1, a reimplementation of the COJO module of GCTA 1.95.4 that, run with `--exact` as here, reproduces GCTA's defined results.
 
 **Without `--exact` (the default mode):**
 
-> Conditional and joint analysis was performed with GCTA-COJO ([Yang et al., 2012](https://doi.org/10.1038/ng.2213); [Yang et al., 2011](https://doi.org/10.1016/j.ajhg.2010.11.011)) using cojo_fast v2.3.0, a reimplementation of the COJO module of GCTA 1.95.4 that, in the default mode used here, gives GCTA's results apart from three documented corrections: ties between conditional p-values of 0 are broken by the larger chi-square, each conditional result is printed next to its own SNP, and rows without a p-value are kept when b, se and N are given.
+> Conditional and joint analysis was performed with GCTA-COJO ([Yang et al., 2012](https://doi.org/10.1038/ng.2213); [Yang et al., 2011](https://doi.org/10.1016/j.ajhg.2010.11.011)) using cojo_fast v2.3.1, a reimplementation of the COJO module of GCTA 1.95.4 that, in the default mode used here, gives GCTA's results apart from three documented corrections: ties between conditional p-values of 0 are broken by the larger chi-square, each conditional result is printed next to its own SNP, and rows without a p-value are kept when b, se and N are given.

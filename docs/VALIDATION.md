@@ -1,9 +1,74 @@
 # How cojo_fast was validated, and how to repeat it
 
-The claim is that cojo_fast, with `--exact`, writes the files GCTA writes. It was tested by
-running both on the same inputs and comparing every byte of every output file. Everything
-here was run on public data, on one machine, and can be repeated with the scripts in
-[`validation/`](../validation). Timings are in [BENCHMARKS.md](BENCHMARKS.md).
+The public campaign compared cojo_fast in exact mode with GCTA 1.95.4 on the
+same inputs. The [comparison rules](#what-is-compared) describe the exceptions for
+undefined results and logs. Timings are in [BENCHMARKS.md](BENCHMARKS.md).
+
+## Held-out review
+
+On 17 December 2026, camwolford directed an independent review of the
+[v2.3.0 Linux release](https://github.com/fast-genetics/cojo_fast/releases/tag/v2.3.0)
+(`6c5c951`). Claude Fable 5.2 in Claude Code wrote the original port.
+GPT-6 in Codex made this set before reading the implementation or tests,
+[posted its hash](https://github.com/fast-genetics/skills/issues/111#issuecomment-7813506265)
+and [recorded the first verdict](https://github.com/fast-genetics/skills/issues/111#issuecomment-7813772658).
+Separate Codex agents fixed the checks and documentation.
+
+There were 331 reference calls, 319 individual analyses and 12 batch jobs from
+MA files and indexed GWAS windows. They covered 65 stepwise selections, 55 top-SNP
+selections, 37 joint fits and 174 conditional fits, including 120 large conditioning
+sets. The inputs included reversed alleles and order, chained calls, filters, ties
+below floating-point range, missing or damaged rows, duplicates and empty results.
+None of the 331 input-and-command pairs was in the 145-case development key.
+No BED or MA file matched a bundled file by SHA-256.
+
+| Compared with GCTA 1.95.4 | v2.3.0 first run | v2.3.1 replay |
+|---|---:|---:|
+| Exact mode, result files and exits | 282/331 | 282/331 |
+| Default mode, result files and exits | 275/331 | 275/331 |
+| Exact mode, also requiring the warning and error text | 281/331 | 281/331 |
+| Default mode, also requiring the warning and error text | 274/331 | 274/331 |
+| Also requiring literal stdout, stderr and logs, either mode | 0/331 | 0/331 |
+
+All exit statuses matched. The programs print different banners and progress messages.
+In `dup_name` cojo_fast gives the duplicate count and the renaming rule, while GCTA
+names the variant it renamed. The files agree.
+
+All 49 exact-mode differences were conditional files from top-SNP calls. Each changed
+when GCTA ran twice. Every affected log disclosed the recomputation. In a separate
+check, GCTA `--cojo-cond` on its own selected SNPs reproduced all 49 cojo_fast files
+byte for byte. The first counts above retain the differences. Default mode changed
+nine results relative to exact mode. Seven kept rows with missing p-values and two
+broke zero-p ties by chi-square. All nine had notices. Two already differed in exact mode.
+
+The first combined LD check assumed matrix rows. The batch writes upper-triangle
+triples. An independent check in that format matched every LD row. The combined joint
+and conditional rows also matched with the defined conditional fits and the completed
+p column for the default missing-p job.
+
+The review found that incomplete evidence and changed error exits could pass the
+validators. Version 2.3.1 checks the full bundled case count, unique names, exact exits
+and the requested jobs, including the actual batch subset. The batch-table comparison
+now fails on missing or changed jobs. A zero-variance diagnosis requires review.
+The README distinguishes defined results from unconditional file identity, and the
+benchmark notes explain the separate minima for repeated measurements.
+
+The v2.3.1 replay reproduced the v2.3.0 results, exits and correction notices for
+every call in both modes. Only version banners and timings changed. The analysis
+source and stored answers are unchanged. Rebuilding the 145-case key with pinned
+GCTA reproduced every field except the nine full conditional digests already
+marked undefined. The ten defined columns matched in all nine.
+
+The release tests used `cargo test --release --locked`, `cojo_fast selftest` and
+`python3 tests/check_binary.py target/release/cojo_fast`. All passed. The two
+standalone checker tests and seven public comparison tests also passed. Run them
+with `python3 tests/test_check_binary.py` and `python3 validation/test_compare.py`.
+On the six MA batch jobs the two builds gave the same digests. Against GCTA, the
+revised comparator reported five identical jobs and one with undefined columns.
+The historical 4,996-job campaign was not rerun for these validator changes.
+
+[Inputs, manifests, first differences, executable hashes and replay commands](../validation/heldout/2026-12-17/)
+are preserved with the set. The original public campaign below is historical.
 
 ## Results
 

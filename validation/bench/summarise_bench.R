@@ -1,9 +1,9 @@
 # Tables of the benchmarks, as Markdown.
 # Usage: Rscript summarise_bench.R <results directory with bench/*.tsv> > tables.md
 # Reads the files written by validation/benchmark.py and bench/batch_timings.tsv. Times are CPU
-# seconds (user plus system); wall-clock seconds stand beside them. Of repeated runs the one
-# with the least CPU time counts. "Same file" compares the MD5 of the .jma.cojo of GCTA and of
-# cojo_fast --exact.
+# seconds (user plus system). For each job and tool, take the minima of CPU time, wall time
+# and peak memory separately over successful runs. "Same file" compares the MD5 of the
+# .jma.cojo of GCTA and of cojo_fast --exact.
 res <- file.path(commandArgs(trailingOnly = TRUE)[1], "bench")
 f <- function(x, d = 3) { x <- as.numeric(x); trimws(ifelse(is.na(x), "-", ifelse(abs(x) >= 100 | x == round(x), formatC(round(x), format = "d", big.mark = ","), formatC(signif(x, d), format = "fg", digits = d)))) }
 md <- function(d) { cat("|", paste(names(d), collapse = " | "), "|\n|", paste(rep("---", ncol(d)), collapse = " | "), "|\n"); for (i in seq_len(nrow(d))) cat("|", paste(unlist(d[i, ]), collapse = " | "), "|\n"); cat("\n") }

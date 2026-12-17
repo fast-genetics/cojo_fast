@@ -48,7 +48,7 @@ and, from version 2.2.1 on, `cojo_fast-X.Y.Z-x86_64.sif` on the release page.
 | an existing `gcta64 ... --cojo-...` command | the same command with `cojo_fast` in place of `gcta64` |
 | many runs on the same reference panel | `cojo_fast batch --jobs jobs.tsv ...` |
 | summary statistics in a tabix-indexed table, many windows or genes | `cojo_fast batch` with `chr`, `start`, `end` columns |
-| results that must equal GCTA 1.95.4 byte for byte | add `--exact` (by default three errors of GCTA are corrected, see "The two modes") |
+| reproducing GCTA 1.95.4's defined results | add `--exact` (by default three errors of GCTA are corrected, see "The two modes") |
 
 Every command prints its options with `--help`. Nothing is read from stdin, nothing is
 interactive, there is no config file. An unknown or unported option stops the program
@@ -56,9 +56,12 @@ interactive, there is no config file. An unknown or unported option stops the pr
 
 ## The two modes
 
-By default cojo_fast corrects three errors of GCTA 1.95.4. `--exact` turns the corrections off
-and gives GCTA's files byte for byte. Each correction also has its own switch, which wins
-over `--exact`. The log says when a correction changed a result.
+By default cojo_fast corrects three errors of GCTA 1.95.4. Use `--exact` to turn off the
+corrections and reproduce GCTA's defined results. Both modes recompute the three
+conditional columns that GCTA leaves undefined after `--cojo-top-SNPs` or selection with
+`--cojo-p` above 0.001. See [what is compared](docs/VALIDATION.md#what-is-compared) for
+the log and zero-variance exceptions. Each correction has its own switch that overrides
+`--exact`. The log says when a correction changed a result.
 
 | Correction | Improved (default) | As GCTA |
 |---|---|---|
@@ -197,7 +200,7 @@ Since version 2.3.0 the package is also a Rust library (`src/lib.rs`), for tools
 steps inside their own flow (pwcoco_fast's default mode does). Depend on it by tag:
 
 ```toml
-cojo_fast = { git = "https://github.com/fast-genetics/cojo_fast", tag = "v2.3.0" }
+cojo_fast = { git = "https://github.com/fast-genetics/cojo_fast", tag = "v2.3.1" }
 ```
 
 The interface is what `src/lib.rs` re-exports, and nothing else:
@@ -296,8 +299,9 @@ cargo test --release      # about three minutes
   a shortcut can be checked against the full search.
 * **Adding a bundled case:** add it to `tests/make_golden.py` (and its data to
   `tests/make_test_data.py`), run that script with GCTA 1.95.4, for example in the container of
-  `container/original/`, and commit the data, the expected files and the manifest row. Only
-  synthetic or public data.
+  `container/original/`, and commit the data, the expected files and the manifest row.
+  Update the expected case counts in both checkers and their tests. Only synthetic or
+  public data.
 * **Platforms.** Linux x86-64 is the reference. macOS on Apple silicon, Windows x86-64 and
   Linux arm64 build from source and must pass the same tests (run them there when you can:
   CI does not); no binary is released for them. No code that only

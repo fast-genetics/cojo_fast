@@ -31,8 +31,10 @@ Every number here was measured on public data and can be repeated with
 * **Panels larger than 1000 Genomes.** The rows with 6,404 and 12,808 people are the 3,202
   people of 1000 Genomes written two and four times into one fileset (chromosome 22). They
   show how time and memory grow with the number of people, not another population.
-* **Repeats.** The runs of the first three tables were made twice and the one with the least
-  CPU time counts; the others once.
+* **Repeats.** We ran each benchmark varying window size, signal count or panel size twice.
+  For each program and input, the tables and charts use the lowest CPU time, wall time
+  and peak memory independently across successful runs. These values can come from
+  different runs. We ran the other benchmarks once.
 * **Same result.** In every timed run GCTA and cojo_fast `--exact` wrote the same
   `.jma.cojo`. The last column says whether the default mode selects the same SNPs; where
   it does not, the locus has p-values that underflow to 0
